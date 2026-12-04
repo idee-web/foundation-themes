@@ -1,0 +1,38 @@
+---
+import { resolveBrandLogoSrc } from '@lib/site-brand-logo.ts';
+import type { SiteSettings } from '@lib/iwhwi-services/site-settings-service.ts';
+
+interface Props {
+  lang: string;
+  siteSettings?: SiteSettings | null;
+}
+
+const { lang, siteSettings = null } = Astro.props;
+
+const brandLogoId = siteSettings?.media.brand_logo?.trim() ?? '';
+const brandName =
+  siteSettings?.brand_name?.trim() ||
+  (typeof process !== 'undefined' && process.env.PUBLIC_SITE_NAME?.trim()) ||
+  'Idee-Web';
+
+const logoSrc = resolveBrandLogoSrc(brandLogoId, lang);
+const homeLabel = lang === 'fr' ? 'Accueil' : 'Home';
+---
+
+<a
+  href={`/${lang}`}
+  class="iw-site-logo flex min-w-0 shrink-0 items-center no-underline"
+  aria-label={`${brandName} - ${homeLabel}`}
+  rel="home"
+>
+  <img
+    src={logoSrc}
+    alt={brandName}
+    width="258"
+    height="50"
+    class="h-[2.15rem] w-auto max-w-[54vw] object-contain object-left sm:h-10 sm:max-w-none xl:h-11"
+    loading="eager"
+    decoding="async"
+    fetchpriority="high"
+  />
+</a>

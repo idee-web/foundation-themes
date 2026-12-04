@@ -1,0 +1,23 @@
+---
+import { splitProductNameLabel } from '@lib/offers/product-name.ts';
+
+interface Props {
+  /** Plain label, or a line joined with · or +. */
+  label: string;
+  /** The whole label is one product name, even when it contains spaces. */
+  role?: boolean;
+}
+
+const { label, role = false } = Astro.props;
+const parts = role ? [{ value: label, product: true }] : splitProductNameLabel(label);
+---
+
+{
+  parts.map((part) =>
+    part.product ? (
+      <span class="iw-product-name">{part.value.trim()}</span>
+    ) : (
+      part.value
+    ),
+  )
+}

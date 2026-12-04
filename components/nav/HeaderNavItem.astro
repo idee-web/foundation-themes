@@ -1,0 +1,332 @@
+---
+import HeaderNavItem from './HeaderNavItem.astro';
+import HeaderNavPanel from './HeaderNavPanel.astro';
+import MaterialSymbol from '../icons/MaterialSymbol.astro';
+import { headerNavCopy, isNavItemCurrent } from '@lib/header-nav.ts';
+import { isMenuHrefCurrent, type MenuItemLink } from '@lib/iwhwi-services/menu-service.ts';
+
+interface Props {
+  item: MenuItemLink;
+  lang: string;
+  variant: 'mega' | 'horizontal' | 'mobile';
+  pathname: string;
+  search: string;
+  linkClass: string;
+  depth?: number;
+}
+
+const { item, lang, variant, pathname, search, linkClass, depth = 0 } = Astro.props;
+const copy = headerNavCopy(lang);
+const hasChildren = item.children.length > 0;
+const current = isNavItemCurrent(item, pathname, search);
+const exactCurrent = isMenuHrefCurrent(item.href, pathname, search);
+const panelId = variant === 'mobile' ? `header-mobile-sub-${item.id}` : `header-mega-${item.id}`;
+const triggerLabel = `${item.label}, ${copy.submenu}`;
+const initialMobileExpanded = current;
+const hasDistinctParentHref = Boolean(
+  item.href && item.href !== '#' && !item.children.some((child) => child.href === item.href),
+);
+---
+
+{
+  variant === 'mobile' ? (
+    hasChildren ? (
+      <li
+        class:list={[
+          'iw-header-mobile-branch',
+          depth === 0 ? 'iw-mobile-branch' : 'iw-mobile-nested-branch',
+          current && 'is-current',
+        ]}
+      >
+        <button
+          type="button"
+          class:list={[
+            'iw-header-sub-trigger',
+            depth === 0 ? 'iw-mobile-trigger' : 'iw-mobile-nested-trigger',
+            current && 'is-current',
+          ]}
+          aria-expanded={initialMobileExpanded ? 'true' : 'false'}
+          aria-controls={panelId}
+          data-header-sub-trigger={item.id}
+        >
+          <span class="iw-mobile-trigger__main">
+            {item.icon && (
+              <span class="iw-mobile-trigger__icon" aria-hidden="true">
+                <MaterialSymbol name={item.icon} size={depth === 0 ? 18 : 16} />
+              </span>
+            )}
+            <span class="iw-mobile-trigger__label">{item.label}</span>
+            {current && <span class="iw-mobile-current-dot" aria-hidden="true" />}
+          </span>
+          <span class="iw-mobile-chevron-box" aria-hidden="true">
+            <MaterialSymbol name="expand_more" size={18} class="iw-header-sub-chevron" />
+          </span>
+        </button>
+
+        <div
+          id={panelId}
+          class:list={[
+            'iw-header-mobile-sub',
+            depth === 0 ? 'iw-mobile-sub-panel' : 'iw-mobile-nested-panel',
+          ]}
+          hidden={!initialMobileExpanded}
+        >
+          {depth === 0 && item.description && (
+            <p class="iw-mobile-sub-intro">{item.description}</p>
+          )}
+          <ul
+            class:list={[
+              'm-0 list-none p-0',
+              depth === 0 ? 'iw-mobile-sub-grid' : 'iw-mobile-nested-list',
+            ]}
+          >
+            {item.children.map((child) => (
+              <HeaderNavItem
+                item={child}
+                lang={lang}
+                variant="mobile"
+                pathname={pathname}
+                search={search}
+                linkClass={linkClass}
+                depth={depth + 1}
+              />
+            ))}
+          </ul>
+          {hasDistinctParentHref && (
+            <a
+              href={item.href}
+              class:list={['iw-mobile-see-all', exactCurrent && 'is-current']}
+              aria-current={exactCurrent ? 'page' : undefined}
+              target={item.openInNewTab ? '_blank' : undefined}
+              rel={item.openInNewTab ? 'noopener noreferrer' : undefined}
+            >
+              <span>{copy.seeAll}</span>
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" />
+              </svg>
+            </a>
+          )}
+        </div>
+      </li>
+    ) : depth === 1 ? (
+      <li class="iw-mobile-card-slot">
+        <a
+          href={item.href}
+          class:list={['iw-mobile-card group', current && 'is-current']}
+          aria-current={current ? 'page' : undefined}
+          target={item.openInNewTab ? '_blank' : undefined}
+          rel={item.openInNewTab ? 'noopener noreferrer' : undefined}
+        >
+          {item.imageUrl ? (
+            <span class="iw-mobile-card__thumb" aria-hidden="true">
+              <img
+                src={item.imageUrl}
+                alt={item.imageAlt || ''}
+                width="80"
+                height="80"
+                class="h-full w-full object-cover"
+                loading="lazy"
+              />
+            </span>
+          ) : (
+            <span class="iw-mobile-card__badge" aria-hidden="true">
+              <MaterialSymbol name={item.icon || 'layers'} size={18} />
+            </span>
+          )}
+          <span class="iw-mobile-card__body">
+            <span class="iw-mobile-card__head">
+              <span class="iw-mobile-card__title">{item.label}</span>
+              {item.openInNewTab ? (
+                <svg
+                  class="iw-mobile-card__arrow shrink-0"
+                  width="13"
+                  height="13"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.1"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path d="M7 17 17 7" />
+                  <path d="M8 7h9v9" />
+                </svg>
+              ) : (
+                <svg
+                  class="iw-mobile-card__arrow shrink-0"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.1"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path d="M5 12h14" />
+                  <path d="m12 5 7 7-7 7" />
+                </svg>
+              )}
+            </span>
+            {item.description && (
+              <span class="iw-mobile-card__desc">{item.description}</span>
+            )}
+          </span>
+        </a>
+      </li>
+    ) : depth > 1 ? (
+      <li>
+        <a
+          href={item.href}
+          class:list={['iw-mobile-nested-link', current && 'is-current']}
+          aria-current={current ? 'page' : undefined}
+          target={item.openInNewTab ? '_blank' : undefined}
+          rel={item.openInNewTab ? 'noopener noreferrer' : undefined}
+        >
+          {item.icon && <MaterialSymbol name={item.icon} size={15} class="shrink-0 opacity-75" />}
+          <span class="min-w-0 flex-1">{item.label}</span>
+        </a>
+      </li>
+    ) : (
+      <li>
+        <a
+          href={item.href}
+          class:list={[
+            'iw-mobile-link',
+            current && 'is-current',
+            item.openInNewTab && 'iw-mobile-link--external',
+          ]}
+          aria-current={current ? 'page' : undefined}
+          target={item.openInNewTab ? '_blank' : undefined}
+          rel={item.openInNewTab ? 'noopener noreferrer' : undefined}
+        >
+          <span class="iw-mobile-link__main">
+            {item.icon && (
+              <span class="iw-mobile-link__icon" aria-hidden="true">
+                <MaterialSymbol name={item.icon} size={17} />
+              </span>
+            )}
+            <span class="iw-mobile-link__label">{item.label}</span>
+          </span>
+          {item.openInNewTab ? (
+            <span class="iw-mobile-link__ext-badge" aria-hidden="true">
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                focusable="false"
+              >
+                <path d="M7 17 17 7" />
+                <path d="M8 7h9v9" />
+              </svg>
+            </span>
+          ) : (
+            <svg
+              class="iw-mobile-link__arrow shrink-0"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="m9 18 6-6-6-6" />
+            </svg>
+          )}
+        </a>
+      </li>
+    )
+  ) : !hasChildren ? (
+    <li>
+      <a
+        href={item.href}
+        class={linkClass}
+        aria-current={current ? 'page' : undefined}
+        target={item.openInNewTab ? '_blank' : undefined}
+        rel={item.openInNewTab ? 'noopener noreferrer' : undefined}
+      >
+        {item.icon && <MaterialSymbol name={item.icon} size={16} class="mr-1" />}
+        <span>{item.label}</span>
+        {item.openInNewTab && (
+          <svg
+            class="iw-header-external-icon ml-1 shrink-0 opacity-65 transition-transform duration-150"
+            width="12"
+            height="12"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.1"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path d="M7 17 17 7" />
+            <path d="M8 7h9v9" />
+          </svg>
+        )}
+      </a>
+    </li>
+  ) : (
+    <li class="iw-header-nav-item relative" data-header-nav-item={item.id}>
+      <div
+        class:list={[
+          'iw-header-nav-link iw-header-nav-parent inline-flex items-center rounded-none text-[0.875rem] font-medium text-[#4b5563] transition hover:text-[#0e0d1b]',
+          current && 'is-current font-semibold text-[#0e0d1b]',
+        ]}
+      >
+        <a
+          href={item.href}
+          class="iw-header-nav-parent-link inline-flex items-center gap-1 text-inherit no-underline"
+          aria-current={current ? 'page' : undefined}
+          target={item.openInNewTab ? '_blank' : undefined}
+          rel={item.openInNewTab ? 'noopener noreferrer' : undefined}
+        >
+          {item.icon && <MaterialSymbol name={item.icon} size={16} class="iw-header-nav-parent-icon" />}
+          <span>{item.label}</span>
+        </a>
+        <button
+          type="button"
+          class="iw-header-sub-trigger iw-header-mega-disclosure"
+          aria-expanded="false"
+          aria-controls={panelId}
+          aria-label={triggerLabel}
+          data-header-mega-trigger={item.id}
+          data-header-nav-variant={variant}
+        >
+          <MaterialSymbol name="expand_more" size={16} class="iw-header-sub-chevron opacity-75" />
+        </button>
+      </div>
+      {
+        variant === 'horizontal' && (
+          <HeaderNavPanel item={item} lang={lang} pathname={pathname} search={search} />
+        )
+      }
+    </li>
+  )
+}

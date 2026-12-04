@@ -1,0 +1,113 @@
+---
+import type { SectionThemeClasses } from '@lib/foundation/section-theme.ts';
+
+interface Props {
+  /** Resolved theme tokens from `getSectionThemeClasses()`. */
+  t: SectionThemeClasses;
+  /**
+   * On light theme, also render the subtle architectural micro-dot grid.
+   * Default: paper surface + ambient glow only.
+   */
+  lightDotGrid?: boolean;
+}
+
+const { t, lightDotGrid = false } = Astro.props;
+---
+
+<div class="iw-theme-backdrop pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+  {
+    t.isDark || t.isBrand ? (
+      <>
+        <div class="iw-theme-backdrop__night-base" />
+        <div class:list={['iw-theme-backdrop__orb iw-theme-backdrop__orb--purple', t.isBrand && 'iw-theme-backdrop__orb--intense']} />
+        <div class:list={['iw-theme-backdrop__orb iw-theme-backdrop__orb--coral', t.isBrand && 'iw-theme-backdrop__orb--intense']} />
+        <div class="iw-theme-backdrop__grid-night" />
+      </>
+    ) : (
+      <>
+        <div class="iw-theme-backdrop__light-base" />
+        <div class="iw-theme-backdrop__light-glow" />
+        {lightDotGrid && <div class="iw-theme-backdrop__grid-light" />}
+      </>
+    )
+  }
+</div>
+
+<style>
+  .iw-theme-backdrop__night-base {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(960px 540px at 82% 24%, rgba(126, 43, 151, 0.28), transparent 68%),
+      radial-gradient(760px 460px at 14% 80%, rgba(255, 97, 65, 0.16), transparent 66%),
+      linear-gradient(180deg, #0b0a16 0%, #0e0d1b 52%, #131126 100%);
+  }
+
+  .iw-theme-backdrop__orb {
+    position: absolute;
+    border-radius: 999px;
+    filter: blur(76px);
+    opacity: 0.44;
+  }
+
+  .iw-theme-backdrop__orb--intense {
+    opacity: 0.56;
+  }
+
+  .iw-theme-backdrop__orb--purple {
+    width: 30rem;
+    height: 30rem;
+    right: -6rem;
+    top: -4rem;
+    background: radial-gradient(circle, rgba(145, 56, 176, 0.58), transparent 70%);
+  }
+
+  .iw-theme-backdrop__orb--coral {
+    width: 24rem;
+    height: 24rem;
+    left: -5rem;
+    bottom: -5rem;
+    background: radial-gradient(circle, rgba(255, 97, 65, 0.38), transparent 70%);
+  }
+
+  .iw-theme-backdrop__grid-night {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(to right, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+    background-size: 56px 56px;
+    mask-image: radial-gradient(ellipse 84% 76% at 54% 48%, #000 22%, transparent 84%);
+  }
+
+  .iw-theme-backdrop__light-base {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, #f5f5f9 0%, #f8f8fa 58%, #fbfbfd 100%);
+  }
+
+  .iw-theme-backdrop__light-glow {
+    position: absolute;
+    right: -8rem;
+    top: 3rem;
+    width: 30rem;
+    height: 30rem;
+    border-radius: 999px;
+    background: radial-gradient(
+      circle,
+      rgba(126, 43, 151, 0.055) 0%,
+      rgba(193, 59, 46, 0.045) 46%,
+      transparent 72%
+    );
+    filter: blur(70px);
+  }
+
+  .iw-theme-backdrop__grid-light {
+    position: absolute;
+    inset: 0;
+    opacity: 0.55;
+    background-image: radial-gradient(circle at 1px 1px, rgba(14, 13, 27, 0.065) 1px, transparent 0);
+    background-size: 28px 28px;
+    mask-image: radial-gradient(ellipse 88% 82% at 50% 48%, #000 30%, transparent 90%);
+  }
+</style>

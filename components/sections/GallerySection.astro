@@ -1,0 +1,229 @@
+---
+import type { ResolvedSection } from '@lib/foundation/section-types.ts';
+import { getSectionThemeClasses, SECTION_THEME_BORDER, SECTION_THEME_SHELL } from '@lib/foundation/section-theme.ts';
+import SectionThemeBackdrop from './SectionThemeBackdrop.astro';
+import { getGalleryLightboxCopy, isGalleryImageSrc } from '@lib/gallery-lightbox.ts';
+
+interface Props {
+  section: ResolvedSection;
+  lang: string;
+}
+
+const { section, lang } = Astro.props;
+const c = section.content;
+const t = getSectionThemeClasses(section.init.theme, 'light');
+const items = Array.isArray(c.items)
+  ? c.items.filter((i) => i?.url?.trim() || i?.title?.trim() || i?.label?.trim())
+  : [];
+const title = c.title?.trim() || (lang === 'fr' ? 'Galerie' : 'Gallery');
+const anchor = section.init.anchor_id?.trim();
+const lightbox = getGalleryLightboxCopy(lang);
+const galleryUid = `iw-gallery-${section.init.id || crypto.randomUUID()}`;
+const dialogId = `${galleryUid}-dialog`;
+const titleId = `${galleryUid}-title`;
+
+const imageTiles = items.flatMap((item) => {
+  const href = item.url?.trim() ?? '';
+  if (!href || !isGalleryImageSrc(href)) return [];
+  const caption = item.title?.trim() || item.label?.trim() || '';
+  return [{ href, caption }];
+});
+const soloFallback = imageTiles.length === 0 && Boolean(section.imageUrl?.trim());
+const lightboxCount = soloFallback ? 1 : imageTiles.length;
+---
+
+<section
+  id={anchor || undefined}
+  class={`${SECTION_THEME_SHELL} ${SECTION_THEME_BORDER} px-6 py-20 sm:py-28 ${t.sectionBg}`}
+  data-visibility={section.init.visibility ?? 'always'}
+>
+  <SectionThemeBackdrop t={t} />
+
+  <div class="relative z-10 mx-auto max-w-6xl">
+    {c.eyebrow?.trim() && (
+      <p class={`text-xs font-semibold uppercase tracking-[0.28em] mb-4 ${t.eyebrow}`}>{c.eyebrow}</p>
+    )}
+    <h2 class={`text-3xl font-semibold tracking-tight sm:text-4xl ${t.heading}`}>{title}</h2>
+    {c.subtitle?.trim() && (
+      <p class={`mt-6 max-w-3xl text-lg leading-relaxed ${t.body}`}>{c.subtitle}</p>
+    )}
+    {
+      items.length > 0 ? (
+        <div class="iw-gallery" data-gallery={galleryUid}>
+          <ul class="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {items.map((item) => {
+              const href = item.url?.trim() ?? '';
+              const isImageSrc = Boolean(href) && isGalleryImageSrc(href);
+              const caption = item.title?.trim() || item.label?.trim() || '';
+              const enlargeLabel = caption ? `${lightbox.enlarge} : ${caption}` : lightbox.enlarge;
+              return (
+                <li class={`iw-gallery-tile overflow-hidden rounded-lg border ${t.isColoredBg ? 'border-white/15 bg-white/5' : 'border-brand-green/12 bg-white'}`}>
+                  {isImageSrc ? (
+                    <figure class="m-0">
+                      <button
+                        type="button"
+                        class="iw-gallery-tile__open iw-focus-ring"
+                        data-gallery-open
+                        data-gallery-src={href}
+                        data-gallery-title={caption}
+                        aria-haspopup="dialog"
+                        aria-controls={dialogId}
+                        aria-label={enlargeLabel}
+                      >
+                        <img
+                          src={href}
+                          alt=""
+                          width="640"
+                          height="480"
+                          class="aspect-[4/3] w-full object-cover"
+                          loading="lazy"
+                          decoding="async"
+                        />
+                        {caption && (
+                          <span class={`block px-3 py-2 text-center text-sm font-medium ${t.heading}`}>
+                            {caption}
+                          </span>
+                        )}
+                      </button>
+                    </figure>
+                  ) : href ? (
+                    <a
+                      href={href}
+                      class={`block p-4 text-center no-underline font-medium ${t.isColoredBg ? 'text-white hover:text-brand-gold-on-dark' : 'text-brand-green hover:text-brand-gold-accessible'}`}
+                    >
+                      {caption && <span>{caption}</span>}
+                    </a>
+                  ) : (
+                    <span class={`block p-4 text-center ${t.heading}`}>{caption}</span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+
+          {lightboxCount > 0 && (
+            <dialog
+              id={dialogId}
+              class="iw-gallery-lightbox"
+              aria-labelledby={titleId}
+              aria-label={lightbox.viewer}
+              data-gallery-counter={lightbox.counter}
+            >
+              <div class="iw-gallery-lightbox__panel">
+                <figure class="iw-gallery-lightbox__figure">
+                  <button
+                    type="button"
+                    class="iw-gallery-lightbox__close iw-focus-ring"
+                    data-gallery-close
+                    aria-label={lightbox.close}
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
+                      <path d="M18 6 6 18M6 6l12 12" />
+                    </svg>
+                  </button>
+                  <img
+                    data-gallery-frame
+                    src={imageTiles[0]?.href ?? ''}
+                    alt={imageTiles[0]?.caption ?? ''}
+                    class="iw-gallery-lightbox__image"
+                    width="1600"
+                    height="1200"
+                  />
+                  <figcaption class="iw-gallery-lightbox__caption">
+                    <span id={titleId} data-gallery-title>{imageTiles[0]?.caption ?? ''}</span>
+                    <span class="iw-gallery-lightbox__counter" data-gallery-counter aria-live="polite">
+                      {lightboxCount > 1 ? lightbox.counter.replace('{current}', '1').replace('{total}', String(lightboxCount)) : ''}
+                    </span>
+                  </figcaption>
+                </figure>
+                <button
+                  type="button"
+                  class="iw-gallery-lightbox__nav iw-gallery-lightbox__nav--prev iw-focus-ring"
+                  data-gallery-nav="prev"
+                  aria-label={lightbox.previous}
+                  hidden={lightboxCount < 2}
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                    <path d="m15 18-6-6 6-6" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  class="iw-gallery-lightbox__nav iw-gallery-lightbox__nav--next iw-focus-ring"
+                  data-gallery-nav="next"
+                  aria-label={lightbox.next}
+                  hidden={lightboxCount < 2}
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                    <path d="m9 18 6-6-6-6" />
+                  </svg>
+                </button>
+              </div>
+            </dialog>
+          )}
+        </div>
+      ) : section.imageUrl ? (
+        <div class="iw-gallery" data-gallery={`${galleryUid}-solo`}>
+          <figure class="iw-gallery-tile mt-10 overflow-hidden rounded-xl">
+            <button
+              type="button"
+              class="iw-gallery-tile__open iw-focus-ring"
+              data-gallery-open
+              data-gallery-src={section.imageUrl}
+              data-gallery-title={c.image_alt?.trim() || title}
+              aria-haspopup="dialog"
+              aria-controls={`${galleryUid}-solo-dialog`}
+              aria-label={`${lightbox.enlarge} : ${c.image_alt?.trim() || title}`}
+            >
+              <img
+                src={section.imageUrl}
+                alt=""
+                loading="lazy"
+                class="w-full rounded-xl object-cover"
+              />
+            </button>
+          </figure>
+          <dialog
+            id={`${galleryUid}-solo-dialog`}
+            class="iw-gallery-lightbox"
+            aria-label={lightbox.viewer}
+            data-gallery-counter={lightbox.counter}
+          >
+            <div class="iw-gallery-lightbox__panel">
+              <figure class="iw-gallery-lightbox__figure">
+                <button
+                  type="button"
+                  class="iw-gallery-lightbox__close iw-focus-ring"
+                  data-gallery-close
+                  aria-label={lightbox.close}
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
+                    <path d="M18 6 6 18M6 6l12 12" />
+                  </svg>
+                </button>
+                <img
+                  data-gallery-frame
+                  src={section.imageUrl}
+                  alt={c.image_alt?.trim() || title}
+                  class="iw-gallery-lightbox__image"
+                  width="1600"
+                  height="1200"
+                />
+                <figcaption class="iw-gallery-lightbox__caption">
+                  <span data-gallery-title>{c.image_alt?.trim() || title}</span>
+                  <span class="iw-gallery-lightbox__counter" data-gallery-counter hidden></span>
+                </figcaption>
+              </figure>
+            </div>
+          </dialog>
+        </div>
+      ) : (
+        <p class={`mt-6 italic ${t.muted}`}>{lang === 'fr' ? 'Galerie a venir.' : 'Gallery coming soon.'}</p>
+      )
+    }
+  </div>
+</section>
+
+<script>
+  import '@lib/gallery-lightbox-client.ts';
+</script>

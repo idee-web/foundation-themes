@@ -1,0 +1,399 @@
+---
+import type { ResolvedSection } from '@lib/foundation/section-types.ts';
+import { getSectionThemeClasses, SECTION_THEME_BORDER, SECTION_THEME_SHELL } from '@lib/foundation/section-theme.ts';
+import { sectionCtaLinks } from '@lib/foundation/section-cta.ts';
+import { parseFoundationSectionItems } from '@lib/foundation/section-items.ts';
+import SectionThemeBackdrop from './SectionThemeBackdrop.astro';
+import SectionFoundationImage from './SectionFoundationImage.astro';
+import FoundationSectionItemsGrid from './FoundationSectionItemsGrid.astro';
+import { isFoundationImageOnRight } from '@lib/foundation/preview-demo-media.ts';
+import { sanitizeCmsHtml } from '@lib/sanitize-cms-html.ts';
+import { parsePriceSubtitle } from '@lib/foundation/price-subtitle.ts';
+
+interface Props {
+  section: ResolvedSection;
+  lang: string;
+  pageKind?: string | null;
+  isPageHeading?: boolean;
+}
+
+const { section, lang, pageKind, isPageHeading = false } = Astro.props;
+const c = section.content;
+const isLegalPage = pageKind === 'legal';
+const t = getSectionThemeClasses(section.init.theme, 'light');
+const title =
+  c.title?.trim() ||
+  (isLegalPage
+    ? lang === 'fr'
+      ? 'Mentions légales'
+      : 'Legal notice'
+    : lang === 'fr'
+      ? 'Notre approche'
+      : 'Our approach');
+const anchor = section.init.anchor_id?.trim() || undefined;
+const isPageIntro = anchor === 'page-intro' || isLegalPage;
+const HeadingTag = isPageHeading || isPageIntro ? 'h1' : 'h2';
+const imageRight = isFoundationImageOnRight(section.init.image_position);
+const showImage = Boolean(section.imageUrl?.trim());
+const bodyHtml = sanitizeCmsHtml(c.body);
+const cta = sectionCtaLinks(c);
+const hasActions = Boolean((cta.primaryLabel && cta.primaryHref) || (cta.secondaryLabel && cta.secondaryHref));
+const contentItems = !isLegalPage
+  ? parseFoundationSectionItems(c, section.init.theme, { fallbackTheme: t.theme })
+  : null;
+const isEditorialShowcase = !isLegalPage && !isPageIntro && !showImage && Boolean(c.eyebrow?.trim() || contentItems || hasActions);
+const subtitle = c.subtitle?.trim() ?? '';
+const priceParts = subtitle ? parsePriceSubtitle(subtitle) : null;
+const splitWithImage = showImage && !isPageIntro;
+---
+
+<section
+  id={anchor}
+  class:list={[
+    'iw-section-prose',
+    SECTION_THEME_SHELL,
+    SECTION_THEME_BORDER,
+    'px-5 sm:px-8 lg:px-10',
+    isPageIntro ? 'pb-12 pt-10 sm:pb-14 sm:pt-12' : splitWithImage ? 'pb-8 pt-12 sm:pb-10 sm:pt-14' : 'py-20 sm:py-24',
+    t.sectionBg,
+    isLegalPage && 'iw-section-prose--legal',
+  ]}
+  data-visibility={section.init.visibility ?? 'always'}
+  data-section-theme={t.theme}
+>
+  <SectionThemeBackdrop t={t} lightDotGrid={!isLegalPage && t.isLight} />
+
+  <div
+    class:list={[
+      'iw-section-prose__shell relative z-10 mx-auto',
+      isLegalPage
+        ? 'max-w-3xl'
+        : isPageIntro
+          ? 'max-w-3xl text-center'
+          : showImage || contentItems
+            ? 'max-w-6xl'
+            : isEditorialShowcase
+              ? 'max-w-5xl'
+              : 'max-w-3xl',
+    ]}
+  >
+    <div class:list={[isEditorialShowcase && 'iw-section-prose__showcase']}>
+      {c.eyebrow?.trim() && (
+        <p class:list={['iw-section-prose__eyebrow', isPageIntro && 'mx-auto']}>
+          <span class="iw-section-prose__eyebrow-dot" aria-hidden="true"></span>
+          <span>{c.eyebrow}</span>
+        </p>
+      )}
+
+      <HeadingTag class={`iw-section-prose__heading ${t.heading}`}>{title}</HeadingTag>
+
+      {priceParts ? (
+        <p class:list={['iw-section-prose__price', isPageIntro && 'mx-auto']}>
+          {priceParts.prefix && <span class="iw-section-prose__price-prefix">{priceParts.prefix}</span>}
+          <span class="iw-section-prose__price-line">
+            <span class="iw-section-prose__price-amount">{priceParts.amount} €</span>
+            {priceParts.period && <span class="iw-section-prose__price-period">{priceParts.period}</span>}
+          </span>
+        </p>
+      ) : (
+        subtitle && (
+          <p class:list={[`iw-section-prose__subtitle ${t.body}`, isLegalPage && 'text-brand-green/80', isPageIntro && 'mx-auto']}>
+            {subtitle}
+          </p>
+        )
+      )}
+
+      {
+        splitWithImage ? (
+          <div
+            class="iw-section-prose__split mt-6 grid items-center gap-6 md:grid-cols-12 md:gap-10 foundation-preview-prose-split"
+            data-preview-split-grid
+          >
+            <div class:list={['iw-section-col md:col-span-5', imageRight ? 'md:order-2' : 'md:order-1']} data-preview-media-col data-preview-media>
+              <SectionFoundationImage
+                src={section.imageUrl!}
+                alt={c.image_alt?.trim() || title}
+                position={section.init.image_position}
+                width={1120}
+                height={630}
+                layout="banner"
+              />
+            </div>
+            <div class:list={['iw-section-col md:col-span-7', imageRight ? 'md:order-1' : 'md:order-2']} data-preview-copy-col>
+              {c.body && (
+                <div
+                  class:list={[
+                    'iw-section-prose__copy max-w-none',
+                    isLegalPage ? 'iw-legal-doc' : `prose prose-lg ${t.isColoredBg ? 'prose-invert' : ''}`,
+                  ]}
+                  set:html={bodyHtml}
+                />
+              )}
+              {hasActions && (
+                <div class="iw-btn-row mt-5">
+                  {cta.primaryLabel && cta.primaryHref && (
+                    <a href={cta.primaryHref} class="iw-btn iw-btn--accent">
+                      <span>{cta.primaryLabel}</span>
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                        <path d="M5 12h14" />
+                        <path d="m12 5 7 7-7 7" />
+                      </svg>
+                    </a>
+                  )}
+                  {cta.secondaryLabel && cta.secondaryHref && (
+                    <a href={cta.secondaryHref} class={`iw-btn iw-btn--secondary${t.onDarkBtn}`}>
+                      <span>{cta.secondaryLabel}</span>
+                    </a>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          c.body && (
+            <div
+              class:list={[
+                'iw-section-prose__body mt-6 max-w-none',
+                isLegalPage ? 'iw-legal-doc' : `prose prose-lg ${t.isColoredBg ? 'prose-invert' : ''}`,
+              ]}
+              set:html={bodyHtml}
+            />
+          )
+        )
+      }
+
+      {contentItems && (
+        <FoundationSectionItemsGrid
+          content={c}
+          sectionTheme={section.init.theme}
+          fallbackTheme={t.theme}
+          lang={lang}
+          class="mt-8"
+        />
+      )}
+
+      {!splitWithImage && hasActions && (
+        <div class:list={['iw-btn-row mt-8', isPageIntro && 'justify-center']}>
+          {cta.primaryLabel && cta.primaryHref && (
+            <a href={cta.primaryHref} class="iw-btn iw-btn--accent">
+              <span>{cta.primaryLabel}</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" />
+              </svg>
+            </a>
+          )}
+          {cta.secondaryLabel && cta.secondaryHref && (
+            <a href={cta.secondaryHref} class={`iw-btn iw-btn--secondary${t.onDarkBtn}`}>
+              <span>{cta.secondaryLabel}</span>
+            </a>
+          )}
+        </div>
+      )}
+    </div>
+  </div>
+</section>
+
+<style>
+  .iw-section-prose[data-section-theme='dark'],
+  .iw-section-prose[data-section-theme='brand'] {
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+
+  .iw-section-prose[data-section-theme='dark'] .iw-section-prose__heading,
+  .iw-section-prose[data-section-theme='brand'] .iw-section-prose__heading {
+    color: #ffffff;
+  }
+
+  .iw-section-prose[data-section-theme='dark'] .iw-section-prose__subtitle,
+  .iw-section-prose[data-section-theme='brand'] .iw-section-prose__subtitle {
+    color: rgba(244, 244, 250, 0.88);
+  }
+
+  @media (min-width: 1024px) {
+    :global(body:not(:has(.foundation-preview-page))) .iw-section-prose .iw-section-prose__shell.max-w-6xl {
+      max-width: 79rem;
+    }
+  }
+
+  .iw-section-prose__showcase {
+    position: relative;
+    padding: 2rem 1.5rem;
+    border-radius: 1.35rem;
+    border: 1px solid rgba(14, 13, 27, 0.1);
+    background: #ffffff;
+    box-shadow:
+      0 2px 6px rgba(14, 13, 27, 0.03),
+      0 22px 54px -26px rgba(14, 13, 27, 0.12);
+    overflow: hidden;
+  }
+
+  @media (min-width: 640px) {
+    .iw-section-prose__showcase {
+      padding: 2.5rem 2.75rem;
+    }
+  }
+
+  .iw-section-prose__showcase::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 4px;
+    background: linear-gradient(180deg, #7e2b97 0%, #c13b2e 60%, #ff6141 100%);
+  }
+
+  .iw-section-prose[data-section-theme='dark'] .iw-section-prose__showcase,
+  .iw-section-prose[data-section-theme='brand'] .iw-section-prose__showcase {
+    border-color: rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.05);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 24px 56px -24px rgba(0, 0, 0, 0.65);
+  }
+
+  .iw-section-prose__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: fit-content;
+    margin: 0 0 0.9rem;
+    padding: 0.35rem 0.85rem;
+    border-radius: 999px;
+    border: 1px solid rgba(193, 59, 46, 0.25);
+    background: rgba(193, 59, 46, 0.07);
+    color: var(--color-brand-gold-accessible, #c13b2e);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .iw-section-prose__eyebrow-dot {
+    width: 0.42rem;
+    height: 0.42rem;
+    border-radius: 999px;
+    background: var(--color-brand-gold, #c13b2e);
+    flex-shrink: 0;
+  }
+
+  .iw-section-prose[data-section-theme='dark'] .iw-section-prose__eyebrow,
+  .iw-section-prose[data-section-theme='brand'] .iw-section-prose__eyebrow {
+    border-color: rgba(255, 122, 92, 0.4);
+    background: rgba(193, 59, 46, 0.2);
+    color: #ffb4a4;
+  }
+
+  .iw-section-prose__heading {
+    margin: 0;
+    font-size: clamp(1.85rem, 3vw, 2.45rem);
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+
+  .iw-section-prose__subtitle {
+    margin: 0.9rem 0 0;
+    max-width: 46rem;
+    font-size: clamp(1rem, 1.1vw, 1.1rem);
+    line-height: 1.6;
+  }
+
+  .iw-section-prose__price {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.35rem;
+    margin: 1rem 0 0;
+  }
+
+  .iw-section-prose__price.mx-auto {
+    align-items: center;
+  }
+
+  .iw-section-prose__price-prefix {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    line-height: 1.2;
+    color: var(--color-text-muted, #4b5563);
+  }
+
+  .iw-section-prose__price-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.45rem 0.7rem;
+  }
+
+  .iw-section-prose__price-amount {
+    font-size: clamp(2.75rem, 4.6vw, 4rem);
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    line-height: 0.95;
+    font-variant-numeric: tabular-nums;
+    color: #0e0d1b;
+  }
+
+  .iw-section-prose__price-period {
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--color-brand-gold-accessible, #c13b2e);
+  }
+
+  .iw-section-prose[data-section-theme='dark'] .iw-section-prose__price-amount,
+  .iw-section-prose[data-section-theme='brand'] .iw-section-prose__price-amount {
+    color: #ffffff;
+  }
+
+  .iw-section-prose[data-section-theme='dark'] .iw-section-prose__price-prefix,
+  .iw-section-prose[data-section-theme='brand'] .iw-section-prose__price-prefix {
+    color: rgba(244, 244, 250, 0.72);
+  }
+
+  .iw-section-prose[data-section-theme='dark'] .iw-section-prose__price-period,
+  .iw-section-prose[data-section-theme='brand'] .iw-section-prose__price-period {
+    color: #ffb4a4;
+  }
+
+  .iw-section-prose__copy :global(p:last-child) {
+    margin-bottom: 0;
+  }
+
+  /* Offer pages: the product shot stays full, without a frame or a tall empty column. */
+  :global(html[class*='page-offre-']) .iw-section-prose :global(figure[data-image-position]),
+  :global(html[class*='page-offer-']) .iw-section-prose :global(figure[data-image-position]) {
+    display: flex;
+    justify-content: center;
+    overflow: visible;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  :global(html[class*='page-offre-']) .iw-section-prose :global(figure[data-image-position] img),
+  :global(html[class*='page-offer-']) .iw-section-prose :global(figure[data-image-position] img) {
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: 16rem;
+    aspect-ratio: auto;
+    object-fit: contain;
+    filter: drop-shadow(0 18px 28px rgba(14, 13, 27, 0.16));
+  }
+
+  .iw-section-prose__body {
+    max-width: 52rem;
+    font-size: 1rem;
+    line-height: 1.68;
+    color: var(--color-brand-ink);
+  }
+
+  .iw-section-prose[data-section-theme='dark'] .iw-section-prose__body,
+  .iw-section-prose[data-section-theme='brand'] .iw-section-prose__body {
+    color: rgba(244, 244, 250, 0.9);
+  }
+
+  .iw-section-prose__body :global(p:last-child) {
+    margin-bottom: 0;
+  }
+</style>

@@ -1,0 +1,805 @@
+---
+import type { ResolvedSection } from '@lib/foundation/section-types.ts';
+import { getSectionThemeClasses, SECTION_THEME_BORDER, SECTION_THEME_SHELL } from '@lib/foundation/section-theme.ts';
+import { parseFoundationSectionItems } from '@lib/foundation/section-items.ts';
+import { parseFoundationImageCard } from '@lib/foundation/image-card.ts';
+import { sectionCtaLinks } from '@lib/foundation/section-cta.ts';
+import { demoImageSources } from '@lib/foundation/demo-image-sources.ts';
+import SectionThemeBackdrop from './SectionThemeBackdrop.astro';
+import SectionFoundationImage from './SectionFoundationImage.astro';
+import FoundationSectionItemsGrid from './FoundationSectionItemsGrid.astro';
+import {
+  hasFoundationImageSideLayout,
+  isFoundationImageOnRight,
+} from '@lib/foundation/preview-demo-media.ts';
+import { sanitizeCmsHtml } from '@lib/sanitize-cms-html.ts';
+
+interface Props {
+  section: ResolvedSection;
+  lang: string;
+}
+
+const { section, lang } = Astro.props;
+const c = section.content;
+const t = getSectionThemeClasses(section.init.theme, 'brand');
+const title = c.title?.trim() || (lang === 'fr' ? 'Chiffres clés' : 'Key figures');
+const anchor = section.init.anchor_id?.trim() || undefined;
+const contentItems = parseFoundationSectionItems(c, section.init.theme, { fallbackTheme: t.theme });
+const showImage = Boolean(section.imageUrl?.trim());
+const imageRight = isFoundationImageOnRight(section.init.image_position);
+const bodyHtml = sanitizeCmsHtml(c.body);
+const subtitleHtml = sanitizeCmsHtml(c.subtitle);
+const sideImage = showImage && hasFoundationImageSideLayout(section.init.image_position);
+const imageCentered = showImage && !sideImage;
+const copyFirst = imageRight;
+const imageSide = imageCentered ? 'center' : imageRight ? 'right' : 'left';
+const cta = sectionCtaLinks(c);
+const hasActions = Boolean((cta.primaryLabel && cta.primaryHref) || (cta.secondaryLabel && cta.secondaryHref));
+const responsiveVisual = showImage ? demoImageSources(section.imageUrl!, sideImage ? 'card' : 'banner') : {};
+const hasRichHeader = showImage || Boolean(c.body?.trim()) || hasActions;
+
+const teamBlock = parseFoundationImageCard(section.imageCard, section.init.theme);
+const showTeamBlock = Boolean(teamBlock && teamBlock.stats.length > 0);
+
+function computeMonogram(name: string): string {
+  const parts = name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return 'IW';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase();
+}
+---
+
+<section
+  id={anchor}
+  class={`iw-section-stats ${SECTION_THEME_SHELL} ${SECTION_THEME_BORDER} ${t.sectionBg}`}
+  data-visibility={section.init.visibility ?? 'always'}
+  data-section-theme={t.theme}
+>
+  <SectionThemeBackdrop t={t} lightDotGrid={t.isLight} />
+
+  <div class="iw-stats__shell relative z-10 mx-auto max-w-6xl">
+    <div
+      class:list={[
+        'iw-stats-split',
+        sideImage && 'iw-stats-split--media',
+        imageCentered && showImage && 'iw-stats-split--center',
+      ]}
+      data-preview-split-grid={showImage ? true : undefined}
+      data-image-side={showImage ? imageSide : undefined}
+    >
+      {
+        showImage && (
+          <div
+            class:list={['iw-stats-media', sideImage && (copyFirst ? 'md:order-2' : 'md:order-1')]}
+            data-preview-media-col
+            data-preview-media
+          >
+            {sideImage ? (
+              <figure
+                class="iw-stats-visual m-0"
+                data-image-position={imageRight ? 'right' : 'left'}
+              >
+                <span class="iw-stats-visual__halo" aria-hidden="true"></span>
+                <div class="iw-stats-visual__frame">
+                  <img
+                    src={section.imageUrl!}
+                    alt={c.image_alt?.trim() || title}
+                    width={1024}
+                    height={576}
+                    class="iw-stats-visual__img"
+                    loading="lazy"
+                    decoding="async"
+                    srcset={responsiveVisual.srcset}
+                    sizes={responsiveVisual.sizes}
+                  />
+                </div>
+              </figure>
+            ) : (
+              <SectionFoundationImage
+                src={section.imageUrl!}
+                alt={c.image_alt?.trim() || title}
+                position={section.init.image_position}
+                width={1120}
+                height={630}
+                layout="banner"
+              />
+            )}
+          </div>
+        )
+      }
+
+      <div
+        class:list={[
+          'iw-stats-copy',
+          sideImage && (copyFirst ? 'md:order-1' : 'md:order-2'),
+          !sideImage && 'text-center',
+        ]}
+        data-preview-copy-col={showImage ? true : undefined}
+      >
+        {c.eyebrow?.trim() && (
+          <p class:list={['iw-stats-kicker', !sideImage && 'mx-auto']}>
+            <span class="iw-stats-kicker__dot" aria-hidden="true"></span>
+            <span>{c.eyebrow}</span>
+          </p>
+        )}
+
+        <h2 class="iw-stats-heading">{title}</h2>
+
+        {subtitleHtml && (
+          <p class:list={['iw-stats-subtitle', !sideImage && 'mx-auto']} set:html={subtitleHtml} />
+        )}
+
+        {c.body?.trim() && (
+          <div
+            class:list={['iw-stats-callout', !sideImage && 'mx-auto text-left']}
+            set:html={bodyHtml}
+          />
+        )}
+
+        {hasActions && (
+          <div class:list={['iw-stats-actions', !sideImage && 'justify-center']}>
+            {cta.primaryLabel && cta.primaryHref && (
+              <a
+                href={cta.primaryHref}
+                class="iw-btn iw-btn--accent iw-stats__cta-primary"
+                target={cta.primaryExternal ? '_blank' : undefined}
+                rel={cta.primaryExternal ? 'noopener noreferrer' : undefined}
+              >
+                <span>{cta.primaryLabel}</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                  <path d="M5 12h14" />
+                  <path d="m12 5 7 7-7 7" />
+                </svg>
+              </a>
+            )}
+            {cta.secondaryLabel && cta.secondaryHref && (
+              <a
+                href={cta.secondaryHref}
+                class="iw-stats__cta-secondary"
+                target={cta.secondaryExternal ? '_blank' : undefined}
+                rel={cta.secondaryExternal ? 'noopener noreferrer' : undefined}
+              >
+                <span>{cta.secondaryLabel}</span>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                  <path d="M5 12h14" />
+                  <path d="m12 5 7 7-7 7" />
+                </svg>
+              </a>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+
+    {contentItems ? (
+      <div class:list={['iw-stats-pillars-wrap', hasRichHeader ? 'iw-stats-pillars-wrap--divided' : 'mt-10']}>
+        <FoundationSectionItemsGrid
+          content={c}
+          sectionTheme={section.init.theme}
+          fallbackTheme={t.theme}
+          lang={lang}
+        />
+      </div>
+    ) : (
+      <p class={`mt-6 text-center ${t.muted}`}>
+        {lang === 'fr' ? 'Statistiques à venir.' : 'Stats coming soon.'}
+      </p>
+    )}
+
+    {showTeamBlock && teamBlock && (
+      <div class="iw-stats-team">
+        <div class="iw-stats-team__head">
+          <div class="iw-stats-team__intro">
+            {teamBlock.surtitle && (
+              <p class="iw-stats-team__eyebrow">{teamBlock.surtitle}</p>
+            )}
+            {teamBlock.title && (
+              <h3 class="iw-stats-team__title">{teamBlock.title}</h3>
+            )}
+            {teamBlock.description && (
+              <p class="iw-stats-team__desc">{teamBlock.description}</p>
+            )}
+          </div>
+
+          {teamBlock.hasCta && teamBlock.ctaHref && teamBlock.ctaHref !== '#' && (
+            <a href={teamBlock.ctaHref} class="iw-stats__cta-secondary iw-stats-team__cta">
+              <span>{teamBlock.ctaTitle}</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" />
+              </svg>
+            </a>
+          )}
+        </div>
+
+        <div class="iw-stats-team__grid">
+          {teamBlock.stats.map((member) => {
+            const isExternal = Boolean(member.href && /^https?:\/\//i.test(member.href));
+            const isLinkedIn = Boolean(member.href && member.href.includes('linkedin.com'));
+            const linkText = isLinkedIn
+              ? lang === 'fr'
+                ? 'Profil LinkedIn'
+                : 'LinkedIn profile'
+              : lang === 'fr'
+                ? 'En savoir plus'
+                : 'Learn more';
+            const linkAria = member.value
+              ? `${linkText} - ${member.value}`
+              : linkText;
+
+            return (
+              <article class="iw-stats-team__card">
+                <div class="iw-stats-team__card-top">
+                  <span class="iw-stats-team__avatar" aria-hidden="true">
+                    {computeMonogram(member.value || member.title)}
+                  </span>
+                  <div class="iw-stats-team__identity">
+                    {member.value && <h4 class="iw-stats-team__name">{member.value}</h4>}
+                    {member.title && <p class="iw-stats-team__role">{member.title}</p>}
+                  </div>
+                </div>
+
+                {member.description && (
+                  <p class="iw-stats-team__bio">{member.description}</p>
+                )}
+
+                {member.href && (
+                  <div class="iw-stats-team__foot">
+                    <a
+                      href={member.href}
+                      class="iw-stats-team__link"
+                      aria-label={linkAria}
+                      target={isExternal ? '_blank' : undefined}
+                      rel={isExternal ? 'noopener noreferrer' : undefined}
+                    >
+                      {isLinkedIn && (
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                          <path d="M19 3A2 2 0 0 1 21 5v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77Z" />
+                        </svg>
+                      )}
+                      <span>{linkText}</span>
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                        <path d="M7 17 17 7" />
+                        <path d="M7 7h10v10" />
+                      </svg>
+                    </a>
+                  </div>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      </div>
+    )}
+  </div>
+</section>
+
+<style>
+  .iw-section-stats {
+    padding: 3.75rem 1.25rem 4.25rem;
+  }
+
+  @media (min-width: 640px) {
+    .iw-section-stats {
+      padding: 4.5rem 2rem 5rem;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .iw-section-stats {
+      padding: 5rem 2.5rem 5.5rem;
+    }
+
+    :global(body:not(:has(.foundation-preview-page))) .iw-section-stats .iw-stats__shell {
+      max-width: 79rem;
+    }
+  }
+
+  .iw-section-stats[data-section-theme='dark'],
+  .iw-section-stats[data-section-theme='brand'] {
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+
+  /* Eyebrow pill badge */
+  .iw-stats-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    width: fit-content;
+    margin: 0 0 1.05rem;
+    padding: 0.38rem 0.88rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    border: 1px solid rgba(193, 59, 46, 0.28);
+    background: rgba(193, 59, 46, 0.08);
+    color: var(--color-brand-gold-accessible, #c13b2e);
+  }
+
+  .iw-stats-kicker__dot {
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 999px;
+    background: #ff6141;
+    box-shadow: 0 0 10px rgba(255, 97, 65, 0.85);
+    flex-shrink: 0;
+  }
+
+  .iw-section-stats[data-section-theme='dark'] .iw-stats-kicker,
+  .iw-section-stats[data-section-theme='brand'] .iw-stats-kicker {
+    border-color: rgba(255, 122, 92, 0.42);
+    background: linear-gradient(
+      90deg,
+      rgba(193, 59, 46, 0.22) 0%,
+      rgba(126, 43, 151, 0.24) 100%
+    );
+    color: #ffb4a4;
+  }
+
+  .iw-section-stats .iw-stats-heading {
+    margin: 0;
+    font-size: clamp(1.85rem, 3vw, 2.65rem);
+    font-weight: 600;
+    line-height: 1.14;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+    color: var(--color-brand-green, #0e0d1b);
+  }
+
+  .iw-section-stats[data-section-theme='dark'] .iw-stats-heading,
+  .iw-section-stats[data-section-theme='brand'] .iw-stats-heading {
+    color: #ffffff;
+  }
+
+  .iw-stats-subtitle {
+    margin: 1rem 0 0;
+    max-width: 40rem;
+    font-size: clamp(0.98rem, 1.08vw, 1.08rem);
+    line-height: 1.62;
+    color: var(--color-text-muted, #4b5563);
+  }
+
+  .iw-section-stats[data-section-theme='dark'] .iw-stats-subtitle,
+  .iw-section-stats[data-section-theme='brand'] .iw-stats-subtitle {
+    color: rgba(244, 244, 250, 0.88);
+  }
+
+  .iw-stats-subtitle :global(.iw-stats-source) {
+    display: block;
+    margin-top: 0.4rem;
+    font-size: 0.78em;
+    font-style: italic;
+    font-weight: 400;
+    line-height: 1.4;
+  }
+
+  /* Editorial commitment callout */
+  .iw-stats-callout {
+    position: relative;
+    margin: 1.25rem 0 0;
+    max-width: 40rem;
+    padding: 0.95rem 1.15rem 0.95rem 1.25rem;
+    border-radius: 0.9rem;
+    border: 1px solid rgba(14, 13, 27, 0.1);
+    background: #ffffff;
+    color: var(--color-brand-ink, #171625);
+    font-size: 0.925rem;
+    line-height: 1.58;
+    box-shadow: 0 12px 32px -20px rgba(14, 13, 27, 0.16);
+  }
+
+  .iw-stats-callout::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.75rem;
+    bottom: 0.75rem;
+    width: 3px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #7e2b97 0%, #ff6141 100%);
+  }
+
+  .iw-stats-callout :global(p) {
+    margin: 0;
+  }
+
+  .iw-stats-callout :global(p + p) {
+    margin-top: 0.65rem;
+  }
+
+  .iw-section-stats[data-section-theme='dark'] .iw-stats-callout,
+  .iw-section-stats[data-section-theme='brand'] .iw-stats-callout {
+    border-color: rgba(255, 255, 255, 0.12);
+    background: linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.065) 0%,
+      rgba(255, 255, 255, 0.025) 100%
+    );
+    backdrop-filter: blur(12px);
+    color: rgba(248, 248, 252, 0.92);
+    box-shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.6);
+  }
+
+  /* CTA row */
+  .iw-stats-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.8rem;
+    margin-top: 1.5rem;
+  }
+
+  .iw-section-stats .iw-stats__cta-primary {
+    min-height: 2.95rem;
+    padding: 0.78rem 1.45rem;
+    font-size: 0.8125rem;
+    letter-spacing: 0.09em;
+    box-shadow:
+      0 14px 32px -10px rgba(255, 97, 65, 0.5),
+      0 0 0 1px rgba(255, 255, 255, 0.14) inset;
+  }
+
+  .iw-stats__cta-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 2.95rem;
+    padding: 0.78rem 1.35rem;
+    border-radius: var(--radius-btn, 0.625rem);
+    border: 1px solid rgba(14, 13, 27, 0.2);
+    background: #ffffff;
+    color: var(--color-brand-green, #0e0d1b);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-decoration: none;
+    transition:
+      background-color 0.2s ease,
+      border-color 0.2s ease,
+      transform 0.18s ease;
+  }
+
+  .iw-stats__cta-secondary:hover {
+    background: #f4f4f8;
+    border-color: rgba(193, 59, 46, 0.55);
+    color: var(--color-brand-green, #0e0d1b);
+    transform: translateY(-1px);
+  }
+
+  .iw-section-stats[data-section-theme='dark'] .iw-stats__cta-secondary,
+  .iw-section-stats[data-section-theme='brand'] .iw-stats__cta-secondary {
+    border-color: rgba(255, 255, 255, 0.24);
+    background: rgba(255, 255, 255, 0.06);
+    backdrop-filter: blur(10px);
+    color: #ffffff;
+  }
+
+  .iw-section-stats[data-section-theme='dark'] .iw-stats__cta-secondary:hover,
+  .iw-section-stats[data-section-theme='brand'] .iw-stats__cta-secondary:hover {
+    background: rgba(255, 255, 255, 0.13);
+    border-color: rgba(255, 180, 164, 0.65);
+    color: #ffffff;
+  }
+
+  /* Framed agency desk visual */
+  .iw-stats-visual {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .iw-stats-visual__halo {
+    position: absolute;
+    inset: 4% 2%;
+    border-radius: 999px;
+    background: radial-gradient(
+      circle,
+      rgba(126, 43, 151, 0.42) 0%,
+      rgba(255, 97, 65, 0.24) 48%,
+      transparent 72%
+    );
+    filter: blur(34px);
+    pointer-events: none;
+  }
+
+  .iw-section-stats[data-section-theme='light'] .iw-stats-visual__halo {
+    opacity: 0.28;
+  }
+
+  .iw-stats-visual__frame {
+    position: relative;
+    width: 100%;
+    border-radius: 1.5rem;
+    padding: 0.55rem;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: linear-gradient(
+      155deg,
+      rgba(255, 255, 255, 0.14) 0%,
+      rgba(126, 43, 151, 0.14) 50%,
+      rgba(14, 13, 27, 0.78) 100%
+    );
+    box-shadow:
+      0 30px 72px -20px rgba(4, 3, 12, 0.82),
+      0 0 0 1px rgba(255, 255, 255, 0.08) inset;
+    overflow: hidden;
+  }
+
+  .iw-section-stats[data-section-theme='light'] .iw-stats-visual__frame {
+    border-color: rgba(14, 13, 27, 0.11);
+    background: #ffffff;
+    box-shadow:
+      0 2px 6px rgba(14, 13, 27, 0.04),
+      0 26px 64px -22px rgba(14, 13, 27, 0.2);
+  }
+
+  .iw-stats-visual__img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-radius: 1.12rem;
+  }
+
+  /* Divider before the 4-pillar subgrid band */
+  .iw-stats-pillars-wrap--divided {
+    margin-top: 2.75rem;
+    padding-top: 2.35rem;
+    border-top: 1px solid rgba(14, 13, 27, 0.1);
+  }
+
+  @media (min-width: 1024px) {
+    .iw-stats-pillars-wrap--divided {
+      margin-top: 3.25rem;
+      padding-top: 2.65rem;
+    }
+  }
+
+  .iw-section-stats[data-section-theme='dark'] .iw-stats-pillars-wrap--divided,
+  .iw-section-stats[data-section-theme='brand'] .iw-stats-pillars-wrap--divided {
+    border-top-color: rgba(255, 255, 255, 0.11);
+  }
+
+  /* Founders / Team duo block driven by section_stats_image_card */
+  .iw-stats-team {
+    margin-top: 2.75rem;
+    padding-top: 2.4rem;
+    border-top: 1px solid rgba(14, 13, 27, 0.1);
+  }
+
+  .iw-section-stats[data-section-theme='dark'] .iw-stats-team,
+  .iw-section-stats[data-section-theme='brand'] .iw-stats-team {
+    border-top-color: rgba(255, 255, 255, 0.11);
+  }
+
+  .iw-stats-team__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem 2rem;
+  }
+
+  .iw-stats-team__intro {
+    max-width: 44rem;
+  }
+
+  .iw-stats-team__eyebrow {
+    margin: 0 0 0.45rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #c13b2e;
+  }
+
+  .iw-section-stats[data-section-theme='dark'] .iw-stats-team__eyebrow,
+  .iw-section-stats[data-section-theme='brand'] .iw-stats-team__eyebrow {
+    color: #ffb4a4;
+  }
+
+  .iw-stats-team__title {
+    margin: 0;
+    font-size: clamp(1.3rem, 2vw, 1.65rem);
+    font-weight: 600;
+    line-height: 1.22;
+    letter-spacing: -0.02em;
+    color: #0e0d1b;
+  }
+
+  .iw-section-stats[data-section-theme='dark'] .iw-stats-team__title,
+  .iw-section-stats[data-section-theme='brand'] .iw-stats-team__title {
+    color: #ffffff;
+  }
+
+  .iw-stats-team__desc {
+    margin: 0.5rem 0 0;
+    font-size: 0.9375rem;
+    line-height: 1.58;
+    color: #434753;
+  }
+
+  .iw-section-stats[data-section-theme='dark'] .iw-stats-team__desc,
+  .iw-section-stats[data-section-theme='brand'] .iw-stats-team__desc {
+    color: rgba(244, 244, 250, 0.84);
+  }
+
+  .iw-stats-team__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.15rem;
+    margin-top: 1.45rem;
+  }
+
+  @media (min-width: 768px) {
+    .iw-stats-team__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .iw-stats-team__card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    padding: 1.45rem 1.5rem;
+    border-radius: 1.15rem;
+    border: 1px solid rgba(14, 13, 27, 0.1);
+    background: #ffffff;
+    box-shadow:
+      0 2px 4px rgba(14, 13, 27, 0.03),
+      0 18px 44px -24px rgba(14, 13, 27, 0.13);
+    transition:
+      transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.22s ease,
+      box-shadow 0.22s ease;
+  }
+
+  .iw-stats-team__card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(193, 59, 46, 0.36);
+    box-shadow:
+      0 6px 14px rgba(14, 13, 27, 0.04),
+      0 24px 52px -22px rgba(14, 13, 27, 0.17);
+  }
+
+  .iw-section-stats[data-section-theme='dark'] .iw-stats-team__card,
+  .iw-section-stats[data-section-theme='brand'] .iw-stats-team__card {
+    border-color: rgba(255, 255, 255, 0.14);
+    background: linear-gradient(165deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 20px 44px -22px rgba(0, 0, 0, 0.65);
+  }
+
+  .iw-stats-team__card-top {
+    display: flex;
+    align-items: center;
+    gap: 0.95rem;
+  }
+
+  .iw-stats-team__avatar {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 0.9rem;
+    background: linear-gradient(135deg, #0e0d1b 0%, #7e2b97 58%, #c13b2e 100%);
+    color: #ffffff;
+    font-size: 0.92rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    box-shadow: 0 10px 22px -10px rgba(126, 43, 151, 0.5);
+  }
+
+  .iw-stats-team__identity {
+    min-width: 0;
+  }
+
+  .iw-stats-team__name {
+    margin: 0;
+    font-size: 1.08rem;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.25;
+    color: #0e0d1b;
+  }
+
+  .iw-section-stats[data-section-theme='dark'] .iw-stats-team__name,
+  .iw-section-stats[data-section-theme='brand'] .iw-stats-team__name {
+    color: #ffffff;
+  }
+
+  .iw-stats-team__role {
+    margin: 0.2rem 0 0;
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: #a83226;
+  }
+
+  .iw-section-stats[data-section-theme='dark'] .iw-stats-team__role,
+  .iw-section-stats[data-section-theme='brand'] .iw-stats-team__role {
+    color: #ffb4a4;
+  }
+
+  .iw-stats-team__bio {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.58;
+    color: #434753;
+  }
+
+  .iw-section-stats[data-section-theme='dark'] .iw-stats-team__bio,
+  .iw-section-stats[data-section-theme='brand'] .iw-stats-team__bio {
+    color: rgba(244, 244, 250, 0.86);
+  }
+
+  .iw-stats-team__foot {
+    margin-top: auto;
+    padding-top: 0.35rem;
+  }
+
+  .iw-stats-team__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.42rem;
+    padding: 0.34rem 0.78rem;
+    border-radius: 999px;
+    border: 1px solid rgba(14, 13, 27, 0.14);
+    background: #f6f6fa;
+    color: #0e0d1b;
+    font-size: 0.76rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition:
+      background-color 0.18s ease,
+      border-color 0.18s ease,
+      color 0.18s ease;
+  }
+
+  .iw-stats-team__link:hover {
+    border-color: rgba(193, 59, 46, 0.45);
+    background: rgba(193, 59, 46, 0.08);
+    color: #a83226;
+  }
+
+  .iw-section-stats[data-section-theme='dark'] .iw-stats-team__link,
+  .iw-section-stats[data-section-theme='brand'] .iw-stats-team__link {
+    border-color: rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.07);
+    color: #ffffff;
+  }
+
+  .iw-section-stats[data-section-theme='dark'] .iw-stats-team__link:hover,
+  .iw-section-stats[data-section-theme='brand'] .iw-stats-team__link:hover {
+    border-color: rgba(255, 180, 164, 0.6);
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+  }
+
+  /* High-contrast focus ring on night background (WCAG 2.4.7 / 1.4.11) */
+  .iw-section-stats[data-section-theme='dark'] a:focus-visible,
+  .iw-section-stats[data-section-theme='brand'] a:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 5px rgba(193, 59, 46, 0.85);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .iw-stats__cta-secondary,
+    .iw-stats-team__card,
+    .iw-section-stats :global(.iw-section-items__card) {
+      transition: none !important;
+      transform: none !important;
+    }
+  }
+</style>

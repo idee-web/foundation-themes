@@ -1,0 +1,54 @@
+---
+import type { SitePublishedLanguageRow } from '@lib/site-languages.ts';
+
+interface Props {
+  lang: string;
+  locales: SitePublishedLanguageRow[];
+  translationUrls?: Record<string, string>;
+}
+
+const { lang, locales, translationUrls = {} } = Astro.props;
+
+if (locales.length < 2) {
+  return null;
+}
+
+const groupLabel = lang === 'fr' ? 'Langue du site' : 'Site language';
+---
+
+<nav class="iw-lang-switch w-fit" aria-label={groupLabel}>
+  <ul class="iw-lang-switch__list m-0 inline-flex list-none items-center gap-0.5 rounded-full border border-[#0e0d1b]/12 bg-white/80 p-[3px] shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_1px_2px_rgba(14,13,27,0.04)] backdrop-blur-sm">
+    {
+      locales.map((locale) => {
+        const isCurrent = locale.prefix === lang;
+        const code = locale.prefix.toUpperCase();
+        const href = translationUrls[locale.prefix] ?? `/${locale.prefix}`;
+
+        return (
+          <li class="flex">
+            {isCurrent ? (
+              <span
+                class="iw-lang-switch__pill iw-lang-switch__pill--active inline-flex h-8 min-w-[2.25rem] items-center justify-center rounded-full bg-[#0e0d1b] px-2.5 text-[0.6875rem] font-semibold uppercase tracking-[0.1em] text-white shadow-[0_2px_6px_rgba(14,13,27,0.22)]"
+                aria-current="true"
+                title={locale.label}
+              >
+                {code}
+              </span>
+            ) : (
+              <a
+                href={href}
+                hreflang={locale.prefix}
+                lang={locale.prefix}
+                class="iw-lang-switch__pill inline-flex h-8 min-w-[2.25rem] items-center justify-center rounded-full px-2.5 text-[0.6875rem] font-semibold uppercase tracking-[0.1em] text-[#4b5563] no-underline transition hover:bg-[#0e0d1b]/[0.06] hover:text-[#0e0d1b]"
+                aria-label={`${code} - ${locale.label}`}
+                title={locale.label}
+              >
+                {code}
+              </a>
+            )}
+          </li>
+        );
+      })
+    }
+  </ul>
+</nav>

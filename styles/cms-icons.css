@@ -1,0 +1,9 @@
+/* Inline CMS icons (Material Symbols + Font Awesome brands). */
+
+.cms-symbol-icon,
+.cms-social-icon {
+  display: inline-block;
+  vertical-align: middle;
+  fill: currentColor;
+  flex-shrink: 0;
+}

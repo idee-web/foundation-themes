@@ -1,0 +1,42 @@
+---
+import HeaderNavAnchor from './HeaderNavAnchor.astro';
+import HeaderNavList from './HeaderNavList.astro';
+import { megaChildTrackCount } from '@lib/header-nav.ts';
+import type { MenuItemLink } from '@lib/iwhwi-services/menu-service.ts';
+
+interface Props {
+  parent: MenuItemLink;
+  items?: MenuItemLink[];
+  lang: string;
+  pathname: string;
+  search: string;
+  /** Column count of the level-1 mega item. Empty paints one track per child. */
+  columns?: number | null;
+}
+
+const { parent, items = parent.children, lang, pathname, search, columns = null } = Astro.props;
+const columnCount = megaChildTrackCount(columns ?? items.length, items.length);
+---
+
+<ul
+  class="iw-header-nav-columns m-0 list-none p-0"
+  style={`--nav-cols: ${columnCount}`}
+>
+  {
+    items.map((child) => (
+      <li class="iw-header-nav-column min-w-0">
+        <HeaderNavAnchor
+          item={child}
+          pathname={pathname}
+          search={search}
+          class="iw-header-nav-column-title"
+        />
+        <div class="iw-header-nav-column-body">
+          {child.children.length > 0 && (
+            <HeaderNavList parent={child} lang={lang} pathname={pathname} search={search} />
+          )}
+        </div>
+      </li>
+    ))
+  }
+</ul>

@@ -1,0 +1,384 @@
+---
+import { getDefaultMenuLayoutByKey, getMenuByKey, type MenuItemLink } from '@lib/iwhwi-services/menu-service.ts';
+import SocialLinksBlock from './social/SocialLinksBlock.astro';
+import { getNodeMeta } from '@iwhwi/infrastructure/local/meta/index.ts';
+import { shortToFullLanguageCode } from '@lib/site-languages.ts';
+import type { SiteSettings } from '@lib/iwhwi-services/site-settings-service.ts';
+import { resolveBrandLogoDarkSrc } from '@lib/site-brand-logo.ts';
+import { SITE_VERSION } from '@lib/site-version.ts';
+import { getNavFallbackHrefs } from '@lib/nav-fallback-hrefs.ts';
+import { memoizeProdSsr } from '@lib/prod-ssr-memo.ts';
+
+interface Props {
+  lang: string;
+  siteSettings?: SiteSettings | null;
+}
+
+const { lang, siteSettings = null } = Astro.props;
+
+const { footerNav, footerBisNav, fullLang, footerLayout } = await memoizeProdSsr(
+  `footer:${lang}`,
+  async () => {
+    const [fn, fbn, fl, layout] = await Promise.all([
+      getMenuByKey('footer_menu', lang),
+      getMenuByKey('footer_menu_bis', lang),
+      shortToFullLanguageCode(lang),
+      getDefaultMenuLayoutByKey('footer_menu'),
+    ]);
+    return { footerNav: fn, footerBisNav: fbn, fullLang: fl, footerLayout: layout };
+  },
+);
+
+const footerVariant = footerLayout?.variant ?? 'footer_columns';
+const footerTheme = footerLayout?.theme ?? 'dark';
+const settings = siteSettings;
+const homeUi = (getNodeMeta(fullLang, 'init-home.ui') ?? {}) as Record<string, unknown>;
+const contactUi = (getNodeMeta(fullLang, 'init-contact.ui') ?? {}) as Record<string, unknown>;
+const consentUi = (getNodeMeta(fullLang, 'init-consent.ui') ?? {}) as Record<string, unknown>;
+const contactSocial = (contactUi.social ?? {}) as Record<string, unknown>;
+
+const siteName =
+  settings?.brand_name?.trim() ||
+  (typeof process !== 'undefined' && process.env.PUBLIC_SITE_NAME?.trim()) ||
+  'Idee-Web';
+const copyrightBase =
+  settings?.brand.footer_copyright?.trim() || `\u00a9 ${new Date().getFullYear()} ${siteName}`;
+const versionWord = lang === 'es' ? 'Versión' : lang === 'it' ? 'Versione' : 'Version';
+const copyright = /version\s+\d/i.test(copyrightBase)
+  ? copyrightBase
+  : `${copyrightBase.replace(/\s+$/, '')} · ${versionWord} ${SITE_VERSION}`;
+const tagline = settings?.brand.tagline?.trim() || '';
+const brandDescription = settings?.footer?.legal_intro?.trim() || '';
+const consentButtons = (consentUi.buttons ?? {}) as Record<string, unknown>;
+const showConsentButton = Boolean(
+  (typeof process !== 'undefined' && (process.env.UMAMI_ID?.trim() || process.env.PUBLIC_GOOGLE_ADS_ID?.trim())) ||
+    import.meta.env.UMAMI_ID ||
+    import.meta.env.PUBLIC_GOOGLE_ADS_ID,
+);
+const manageLabel =
+  (typeof consentButtons.manage === 'string' && consentButtons.manage.trim()) ||
+  (lang === 'fr' ? 'Gérer mes préférences cookies' : 'Manage cookie preferences');
+
+const logoDarkSrc = resolveBrandLogoDarkSrc(settings?.media.brand_logo_dark, lang);
+
+const legalHeading =
+  settings?.footer?.legal_heading?.trim() ||
+  (typeof homeUi.footer_legal_heading === 'string' && homeUi.footer_legal_heading.trim()) ||
+  (lang === 'fr' ? 'Informations légales' : 'Legal information');
+const contactHeading =
+  settings?.footer?.contact_heading?.trim() ||
+  (typeof homeUi.footer_contact === 'string' && homeUi.footer_contact.trim()) ||
+  (lang === 'fr' ? 'Contact' : 'Contact');
+const socialHeading =
+  (typeof contactSocial.heading === 'string' && contactSocial.heading.trim()) ||
+  (lang === 'fr' ? 'Réseau professionnel' : 'Professional network');
+const footerNavAria =
+  (typeof homeUi.footer_nav_aria === 'string' && homeUi.footer_nav_aria.trim()) ||
+  (lang === 'fr' ? 'Liens du pied de page' : 'Footer links');
+const footerBisNavAria =
+  (typeof homeUi.footer_bis_nav_aria === 'string' && homeUi.footer_bis_nav_aria.trim()) ||
+  (lang === 'fr' ? "Liens d'administration" : 'Admin links');
+const socialListAria =
+  (typeof contactSocial.list_aria === 'string' && contactSocial.list_aria.trim()) ||
+  (lang === 'fr' ? 'Réseaux sociaux' : 'Social networks');
+
+const footerColHeadingClass =
+  'iw-site-footer__heading m-0 text-[0.6875rem] font-semibold uppercase tracking-[0.18em] text-[#ffb4a4]';
+
+function isFooterMenuLink(item: MenuItemLink): boolean {
+  const href = item.href.trim();
+  if (!href || href.startsWith('mailto:') || href.startsWith('tel:')) return false;
+  return true;
+}
+
+function isInternalFooterLink(item: MenuItemLink): boolean {
+  const href = item.href.trim();
+  if (!isFooterMenuLink(item)) return false;
+  if (/^https?:\/\//i.test(href)) return false;
+  return href.startsWith('/');
+}
+
+function isExternalFooterLink(item: MenuItemLink): boolean {
+  return /^https?:\/\//i.test(item.href.trim());
+}
+
+function isContactFooterLink(item: MenuItemLink): boolean {
+  return /\/contact\/?$/.test(item.href.replace(/\?.*$/, ''));
+}
+
+function footerLinkTarget(item: MenuItemLink): '_blank' | undefined {
+  if (item.openInNewTab || isExternalFooterLink(item)) return '_blank';
+  return undefined;
+}
+
+function footerLinkRel(item: MenuItemLink): string | undefined {
+  return footerLinkTarget(item) === '_blank' ? 'noopener noreferrer' : undefined;
+}
+
+const menuLinks = footerNav.filter(isFooterMenuLink);
+const footerBisLinks = footerBisNav.filter(isFooterMenuLink);
+const internalLinks = menuLinks.filter(isInternalFooterLink);
+const externalLinks = menuLinks.filter(isExternalFooterLink);
+const contactLink = internalLinks.find(isContactFooterLink) ?? null;
+const legalLinks = [
+  ...internalLinks.filter((item) => item !== contactLink),
+  ...externalLinks,
+];
+const social = settings?.social ?? {};
+const contactPhone = settings?.contact.phone?.trim() || '';
+const contactEmail = settings?.contact.email?.trim() || '';
+const contactAddress = settings?.contact.address?.trim() || '';
+const hasNap = Boolean(contactPhone || contactEmail || contactAddress);
+const showContactBlock = Boolean(contactLink || hasNap);
+const navFallback = await getNavFallbackHrefs(lang);
+const contactFormHref = contactLink?.href ?? navFallback.contact;
+const contactFormLabel = contactLink?.label ?? (lang === 'fr' ? 'Nous écrire' : 'Write to us');
+---
+
+<footer
+  class={`iw-site-footer iw-site-footer--${footerVariant} iw-site-footer--theme-${footerTheme}`}
+  data-menu-variant={footerVariant}
+  data-menu-theme={footerTheme}
+>
+  <span class="iw-site-footer__accent-line" aria-hidden="true"></span>
+
+  <div class="iw-zone iw-zone--footer">
+    <div class="iw-site-footer__main grid gap-10 lg:grid-cols-3 lg:gap-0 lg:items-stretch">
+      <div class="iw-site-footer__brand lg:pr-10">
+        <img
+          src={logoDarkSrc}
+          alt={siteName}
+          width="258"
+          height="50"
+          class="h-10 w-auto opacity-95 sm:h-11"
+          loading="lazy"
+          decoding="async"
+        />
+        {tagline && (
+          <p class="mt-5 max-w-64 text-base font-medium leading-snug text-white">{tagline}</p>
+        )}
+        {brandDescription && (
+          <p class="mt-3.5 max-w-80 text-[0.8125rem] leading-relaxed text-[#f7f6fb]/74">{brandDescription}</p>
+        )}
+      </div>
+
+      <div class="iw-site-footer__legal lg:border-l lg:border-white/10 lg:px-10">
+        <p class={footerColHeadingClass}>{legalHeading}</p>
+        {
+          legalLinks.length > 0 ? (
+            <nav class="mt-5" aria-label={footerNavAria}>
+              <ul class="m-0 list-none space-y-2.5 p-0 text-sm">
+                {legalLinks.map((item) => (
+                  <li>
+                    <a
+                      href={item.href}
+                      target={footerLinkTarget(item)}
+                      rel={footerLinkRel(item)}
+                      class="iw-site-footer__link group inline-flex items-center gap-2 text-[#f7f6fb]/86 no-underline transition hover:text-white"
+                    >
+                      <span class="iw-site-footer__dot" aria-hidden="true"></span>
+                      <span>{item.label}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ) : null
+        }
+      </div>
+
+      <div class="iw-site-footer__aside lg:border-l lg:border-white/10 lg:pl-10">
+        {
+          showContactBlock ? (
+            <div class="iw-site-footer__contact">
+              <p class={footerColHeadingClass}>{contactHeading}</p>
+              <div class="mt-5 space-y-3 text-sm">
+                <a
+                  href={contactFormHref}
+                  target={contactLink?.openInNewTab ? '_blank' : undefined}
+                  rel={contactLink?.openInNewTab ? 'noopener noreferrer' : undefined}
+                  class="iw-site-footer__link group inline-flex items-center gap-2.5 font-medium text-white no-underline transition hover:text-[#ffb4a4]"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="shrink-0 text-[#ff8f73] transition group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <rect x="2" y="4" width="20" height="16" rx="2" />
+                    <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                  </svg>
+                  <span>{contactFormLabel}</span>
+                </a>
+                {
+                  contactPhone ? (
+                    <p class="m-0">
+                      <a
+                        href={`tel:${contactPhone.replace(/\s+/g, '')}`}
+                        class="iw-site-footer__link text-[#f7f6fb]/88 no-underline transition hover:text-white"
+                      >
+                        {contactPhone}
+                      </a>
+                    </p>
+                  ) : null
+                }
+                {
+                  contactEmail ? (
+                    <p class="m-0">
+                      <a
+                        href={`mailto:${contactEmail}`}
+                        class="iw-site-footer__link text-[#f7f6fb]/88 no-underline transition hover:text-white"
+                      >
+                        {contactEmail}
+                      </a>
+                    </p>
+                  ) : null
+                }
+                {
+                  contactAddress ? (
+                    <address class="m-0 not-italic text-[0.8125rem] leading-relaxed text-[#f7f6fb]/72 whitespace-pre-line">
+                      {contactAddress}
+                    </address>
+                  ) : null
+                }
+              </div>
+            </div>
+          ) : null
+        }
+
+        {
+          footerBisLinks.length > 0 ? (
+            <nav class={showContactBlock ? 'mt-6' : ''} aria-label={footerBisNavAria}>
+              <ul class="m-0 list-none space-y-2.5 p-0 text-sm">
+                {footerBisLinks.map((item) => (
+                  <li>
+                    <a
+                      href={item.href}
+                      target={footerLinkTarget(item)}
+                      rel={footerLinkRel(item)}
+                      class="iw-site-footer__link group inline-flex items-center gap-2 text-[#f7f6fb]/86 no-underline transition hover:text-white"
+                    >
+                      <span class="iw-site-footer__dot" aria-hidden="true"></span>
+                      <span>{item.label}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ) : null
+        }
+
+        <SocialLinksBlock
+          social={social}
+          lang={lang}
+          variant="dark"
+          layout="footer-rings"
+          heading={socialHeading}
+          listAria={socialListAria}
+          headingClass={footerColHeadingClass}
+          bodyClass="mt-4"
+          class={`iw-social-block--footer-mockup${showContactBlock || footerBisLinks.length > 0 ? ' mt-7' : ''}`}
+        />
+      </div>
+    </div>
+  </div>
+
+  <div class="iw-zone iw-zone--footer mt-10 border-t border-white/10 pt-6 sm:mt-12 sm:pt-7">
+    <div class="flex flex-col items-center gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <p class="m-0 text-center text-xs leading-snug tracking-wide text-[#f7f6fb]/68 sm:text-left">
+        {copyright}
+      </p>
+      {
+        showConsentButton ? (
+          <button
+            type="button"
+            data-iw-open-consent="1"
+            class="iw-site-footer__cookie-btn m-0 inline-flex cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-xs leading-snug text-[#f7f6fb]/72 transition hover:text-white"
+          >
+            <svg
+              class="h-4 w-4 shrink-0"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5" />
+              <path d="M8.5 8.5v.01M15.5 9.5v.01M12 12.5v.01" />
+            </svg>
+            <span class="underline underline-offset-2">{manageLabel}</span>
+          </button>
+        ) : null
+      }
+    </div>
+  </div>
+</footer>
+
+<style>
+  .iw-site-footer {
+    position: relative;
+    overflow: hidden;
+    background:
+      radial-gradient(880px 420px at 86% 0%, rgba(126, 43, 151, 0.2), transparent 68%),
+      radial-gradient(640px 360px at 12% 100%, rgba(255, 97, 65, 0.12), transparent 66%),
+      linear-gradient(180deg, #0b0a16 0%, #0e0d1b 100%);
+    color: rgba(247, 246, 251, 0.86);
+    padding-block: 3.25rem 2.75rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  @media (min-width: 640px) {
+    .iw-site-footer {
+      padding-block: 3.75rem 3rem;
+    }
+  }
+
+  .iw-site-footer__accent-line {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(
+      90deg,
+      transparent 8%,
+      rgba(126, 43, 151, 0.7) 36%,
+      rgba(255, 97, 65, 0.75) 64%,
+      transparent 92%
+    );
+    opacity: 0.75;
+  }
+
+  .iw-site-footer__dot {
+    width: 0.35rem;
+    height: 0.35rem;
+    border-radius: 999px;
+    flex-shrink: 0;
+    background: rgba(255, 143, 115, 0.55);
+    transition: background-color 0.18s ease, transform 0.18s ease;
+  }
+
+  .iw-site-footer__link:hover .iw-site-footer__dot {
+    background: #ff8f73;
+    transform: scale(1.25);
+  }
+
+  .iw-site-footer__link:focus-visible,
+  .iw-site-footer__cookie-btn:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 4px rgba(193, 59, 46, 0.85);
+    border-radius: 0.25rem;
+  }
+</style>

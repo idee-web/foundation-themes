@@ -1,0 +1,309 @@
+---
+import type { ResolvedSection } from '@lib/foundation/section-types.ts';
+import { sectionCtaLinks } from '@lib/foundation/section-cta.ts';
+import { hasSectionCmsImage } from '@lib/foundation/section-types.ts';
+import { getSectionThemeClasses, SECTION_THEME_BORDER, SECTION_THEME_SHELL } from '@lib/foundation/section-theme.ts';
+import SectionThemeBackdrop from './SectionThemeBackdrop.astro';
+import SectionFoundationImage from './SectionFoundationImage.astro';
+import { isFoundationImageOnRight } from '@lib/foundation/preview-demo-media.ts';
+import { getNavFallbackHrefs } from '@lib/nav-fallback-hrefs.ts';
+
+interface Props {
+  section: ResolvedSection;
+  lang: string;
+}
+
+const { section, lang } = Astro.props;
+const c = section.content;
+const t = getSectionThemeClasses(section.init.theme, 'dark');
+const anchor = section.init.anchor_id?.trim() || undefined;
+
+const title = c.title?.trim() || (lang === 'fr' ? 'Parlons de votre métier.' : "Let's talk about your trade.");
+const subtitle = c.subtitle?.trim() || '';
+const cta = sectionCtaLinks(c);
+const primaryLabel = cta.primaryLabel || (lang === 'fr' ? 'Prendre rendez-vous' : 'Book a meeting');
+const primaryHref = cta.primaryHref || (await getNavFallbackHrefs(lang)).contact;
+const secondaryLabel = cta.secondaryLabel;
+const secondaryHref = cta.secondaryHref;
+const eyebrow = c.eyebrow?.trim();
+const imageRight = isFoundationImageOnRight(section.init.image_position);
+const panelSrc = section.imageUrl?.trim() || null;
+const hasPanelImage = hasSectionCmsImage(section);
+const copyFirst = imageRight;
+const panelAlt = c.image_alt?.trim() || '';
+---
+
+<section
+  id={anchor}
+  class={`iw-cta-band ${SECTION_THEME_SHELL} ${SECTION_THEME_BORDER} ${t.isColoredBg ? 'bg-brand-green text-white' : 'bg-brand-cream'}`}
+  data-visibility={section.init.visibility ?? 'always'}
+  data-section-theme={t.theme}
+>
+  <SectionThemeBackdrop t={t} lightDotGrid={t.isLight} />
+
+  <div class="relative z-10 px-5 py-20 sm:px-8 sm:py-24 lg:px-10">
+    <div
+      class:list={[
+        'iw-cta-band__card foundation-preview-cta-grid mx-auto grid min-w-0 max-w-5xl overflow-hidden rounded-3xl border',
+        hasPanelImage && 'md:grid-cols-2',
+      ]}
+      data-preview-split-grid
+    >
+      <div
+        class:list={[
+          'iw-section-col flex min-w-0 flex-col justify-center px-6 py-12 sm:px-12 sm:py-14 md:py-16',
+          hasPanelImage && (copyFirst ? 'md:order-1' : 'md:order-2'),
+          !hasPanelImage && 'items-center text-center',
+        ]}
+        data-preview-copy-col
+      >
+        {eyebrow && (
+          <p class="iw-cta-band__eyebrow">
+            <span class="iw-cta-band__eyebrow-dot" aria-hidden="true"></span>
+            <span>{eyebrow}</span>
+          </p>
+        )}
+
+        <h2 class="iw-cta-band__heading">{title}</h2>
+
+        {subtitle && (
+          <p class="iw-cta-band__subtitle">{subtitle}</p>
+        )}
+
+        <div class:list={['iw-cta-band__actions', !hasPanelImage && 'justify-center']}>
+          <a
+            href={primaryHref}
+            class="iw-btn iw-btn--accent iw-cta-band__btn-primary"
+            target={cta.primaryExternal ? '_blank' : undefined}
+            rel={cta.primaryExternal ? 'noopener noreferrer' : undefined}
+          >
+            <span>{primaryLabel}</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" />
+            </svg>
+          </a>
+          {secondaryLabel && secondaryHref && (
+            <a
+              href={secondaryHref}
+              class="iw-cta-band__btn-secondary"
+              target={cta.secondaryExternal ? '_blank' : undefined}
+              rel={cta.secondaryExternal ? 'noopener noreferrer' : undefined}
+            >
+              <span>{secondaryLabel}</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" />
+              </svg>
+            </a>
+          )}
+        </div>
+      </div>
+
+      {
+        hasPanelImage && (
+          <div
+            class:list={[
+              'iw-section-col relative min-h-[14rem] min-w-0 bg-brand-cream md:min-h-[26rem]',
+              copyFirst ? 'md:order-2' : 'md:order-1',
+            ]}
+            data-preview-media-col
+            data-preview-media
+          >
+            <SectionFoundationImage
+              src={panelSrc!}
+              alt={panelAlt}
+              position={section.init.image_position}
+              width={960}
+              height={800}
+              layout="panel"
+            />
+          </div>
+        )
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  @media (min-width: 1024px) {
+    :global(body:not(:has(.foundation-preview-page))) .iw-cta-band .iw-cta-band__card {
+      max-width: 79rem;
+    }
+  }
+
+  .iw-cta-band[data-section-theme='dark'],
+  .iw-cta-band[data-section-theme='brand'] {
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+
+  .iw-cta-band__card {
+    position: relative;
+    border-color: rgba(14, 13, 27, 0.11);
+    background:
+      radial-gradient(560px 260px at 94% 0%, rgba(126, 43, 151, 0.065), transparent 72%),
+      radial-gradient(480px 240px at 6% 100%, rgba(255, 97, 65, 0.065), transparent 72%),
+      #ffffff;
+    box-shadow:
+      0 4px 12px rgba(14, 13, 27, 0.04),
+      0 28px 70px -28px rgba(14, 13, 27, 0.16);
+  }
+
+  .iw-cta-band[data-section-theme='light'] .iw-cta-band__card::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 4px;
+    background: linear-gradient(90deg, #7e2b97 0%, #c13b2e 55%, #ff6141 100%);
+  }
+
+  .iw-cta-band[data-section-theme='dark'] .iw-cta-band__card,
+  .iw-cta-band[data-section-theme='brand'] .iw-cta-band__card {
+    border-color: rgba(255, 255, 255, 0.14);
+    background: linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.075) 0%,
+      rgba(255, 255, 255, 0.025) 100%
+    );
+    backdrop-filter: blur(14px);
+    box-shadow:
+      0 30px 72px -28px rgba(0, 0, 0, 0.72),
+      0 1px 0 rgba(255, 255, 255, 0.1) inset;
+  }
+
+  .iw-cta-band__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: fit-content;
+    margin: 0 0 1rem;
+    padding: 0.36rem 0.88rem;
+    border-radius: 999px;
+    border: 1px solid rgba(193, 59, 46, 0.28);
+    background: rgba(193, 59, 46, 0.08);
+    color: var(--color-brand-gold-accessible, #c13b2e);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .iw-cta-band__eyebrow-dot {
+    width: 0.44rem;
+    height: 0.44rem;
+    border-radius: 999px;
+    background: #ff6141;
+    box-shadow: 0 0 10px rgba(255, 97, 65, 0.85);
+    flex-shrink: 0;
+  }
+
+  .iw-cta-band[data-section-theme='dark'] .iw-cta-band__eyebrow,
+  .iw-cta-band[data-section-theme='brand'] .iw-cta-band__eyebrow {
+    border-color: rgba(255, 122, 92, 0.42);
+    background: linear-gradient(90deg, rgba(193, 59, 46, 0.22), rgba(126, 43, 151, 0.24));
+    color: #ffb4a4;
+  }
+
+  .iw-cta-band .iw-cta-band__heading {
+    margin: 0;
+    font-size: clamp(1.95rem, 3.2vw, 2.75rem);
+    font-weight: 600;
+    line-height: 1.14;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+    color: var(--color-brand-green, #0e0d1b);
+  }
+
+  .iw-cta-band[data-section-theme='dark'] .iw-cta-band__heading,
+  .iw-cta-band[data-section-theme='brand'] .iw-cta-band__heading {
+    color: #ffffff;
+  }
+
+  .iw-cta-band__subtitle {
+    margin: 1rem 0 0;
+    max-width: 38rem;
+    font-size: clamp(1rem, 1.12vw, 1.125rem);
+    line-height: 1.62;
+    color: var(--color-text-muted, #4b5563);
+  }
+
+  .iw-cta-band[data-section-theme='dark'] .iw-cta-band__subtitle,
+  .iw-cta-band[data-section-theme='brand'] .iw-cta-band__subtitle {
+    color: rgba(244, 244, 250, 0.88);
+  }
+
+  .iw-cta-band__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.85rem;
+    margin-top: 2rem;
+  }
+
+  .iw-cta-band .iw-cta-band__btn-primary {
+    min-height: 3rem;
+    padding: 0.82rem 1.65rem;
+    font-size: 0.825rem;
+    letter-spacing: 0.09em;
+    box-shadow:
+      0 14px 32px -10px rgba(255, 97, 65, 0.55),
+      0 0 0 1px rgba(255, 255, 255, 0.14) inset;
+  }
+
+  .iw-cta-band__btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 3rem;
+    padding: 0.82rem 1.45rem;
+    border-radius: var(--radius-btn, 0.625rem);
+    border: 1px solid rgba(14, 13, 27, 0.22);
+    background: #ffffff;
+    color: var(--color-brand-green, #0e0d1b);
+    font-size: 0.825rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-decoration: none;
+    transition:
+      background-color 0.2s ease,
+      border-color 0.2s ease,
+      transform 0.18s ease;
+  }
+
+  .iw-cta-band__btn-secondary:hover {
+    background: var(--color-brand-cream, #f8f8fa);
+    border-color: rgba(193, 59, 46, 0.55);
+    color: var(--color-brand-green, #0e0d1b);
+    transform: translateY(-1px);
+  }
+
+  .iw-cta-band[data-section-theme='dark'] .iw-cta-band__btn-secondary,
+  .iw-cta-band[data-section-theme='brand'] .iw-cta-band__btn-secondary {
+    border-color: rgba(255, 255, 255, 0.26);
+    background: rgba(255, 255, 255, 0.07);
+    color: #ffffff;
+  }
+
+  .iw-cta-band[data-section-theme='dark'] .iw-cta-band__btn-secondary:hover,
+  .iw-cta-band[data-section-theme='brand'] .iw-cta-band__btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 180, 164, 0.65);
+    color: #ffffff;
+  }
+
+  .iw-cta-band[data-section-theme='dark'] a:focus-visible,
+  .iw-cta-band[data-section-theme='brand'] a:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 5px rgba(193, 59, 46, 0.85);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .iw-cta-band__btn-secondary {
+      transition: none !important;
+      transform: none !important;
+    }
+  }
+</style>

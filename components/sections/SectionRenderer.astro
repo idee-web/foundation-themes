@@ -1,0 +1,89 @@
+---
+import type { ResolvedPageSection } from '@lib/foundation/section-types.ts';
+import {
+  isResolvedCatalogSection,
+  isResolvedListSection,
+  isResolvedPricingSection,
+  isResolvedQuotesSection,
+} from '@lib/foundation/section-types.ts';
+import ListSection from '../lists/ListSection.astro';
+import CatalogSection from '@components/catalog/CatalogSection.astro';
+import QuotesSection from './QuotesSection.astro';
+import PricingSection from './PricingSection.astro';
+import HeroSection from './HeroSection.astro';
+import ProseSection from './ProseSection.astro';
+import MediaTextSection from './MediaTextSection.astro';
+import FeatureGridSection from './FeatureGridSection.astro';
+import StatsSection from './StatsSection.astro';
+import LogosSection from './LogosSection.astro';
+import QuoteSection from './QuoteSection.astro';
+import FaqSection from './FaqSection.astro';
+import CtaBandSection from './CtaBandSection.astro';
+import ContactFormSection from './ContactFormSection.astro';
+import EmbedSection from './EmbedSection.astro';
+import GallerySection from './GallerySection.astro';
+
+interface Props {
+  sections: ResolvedPageSection[];
+  lang: string;
+  pageKind?: string | null;
+  /** Promotes the first visible section heading to `h1` when the page has no outer `h1`. */
+  promoteFirstHeading?: boolean;
+}
+
+const { sections, lang, pageKind, promoteFirstHeading = false } = Astro.props;
+const isLegalPage = pageKind === 'legal';
+const visibleSections = isLegalPage
+  ? sections.filter((s) => s.collection !== 'section_hero')
+  : sections;
+
+---
+
+{
+  visibleSections.map((section, index) => {
+    const isPageHeading = promoteFirstHeading && index === 0;
+    const isFirstSection = index === 0;
+    if (isResolvedListSection(section)) {
+      return <ListSection section={section} lang={lang} isPageHeading={isFirstSection} />;
+    }
+    if (isResolvedQuotesSection(section)) {
+      return <QuotesSection section={section} lang={lang} />;
+    }
+    if (isResolvedPricingSection(section)) {
+      return <PricingSection section={section} lang={lang} isPageHeading={isPageHeading} />;
+    }
+    if (isResolvedCatalogSection(section)) {
+      return (
+        <CatalogSection section={section} lang={lang} />
+      );
+    }
+    switch (section.collection) {
+      case 'section_hero':
+        return <HeroSection section={section} lang={lang} />;
+      case 'section_prose':
+        return <ProseSection section={section} lang={lang} pageKind={pageKind} isPageHeading={isPageHeading} />;
+      case 'section_media_text':
+        return <MediaTextSection section={section} lang={lang} isPageHeading={isPageHeading} />;
+      case 'section_feature_grid':
+        return <FeatureGridSection section={section} lang={lang} />;
+      case 'section_stats':
+        return <StatsSection section={section} lang={lang} />;
+      case 'section_logos':
+        return <LogosSection section={section} lang={lang} />;
+      case 'section_quote':
+        return <QuoteSection section={section} lang={lang} />;
+      case 'section_faq':
+        return <FaqSection section={section} lang={lang} />;
+      case 'section_cta_band':
+        return <CtaBandSection section={section} lang={lang} />;
+      case 'section_contact_form':
+        return <ContactFormSection section={section} lang={lang} />;
+      case 'section_embed':
+        return <EmbedSection section={section} lang={lang} />;
+      case 'section_gallery':
+        return <GallerySection section={section} lang={lang} />;
+      default:
+        return null;
+    }
+  })
+}

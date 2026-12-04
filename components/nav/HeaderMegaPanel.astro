@@ -1,0 +1,185 @@
+---
+import HeaderMegaItem from './HeaderMegaItem.astro';
+import {
+  collectExplorerLevels,
+  explorerBackParent,
+  explorerBackText,
+  headerNavCopy,
+  initialExplorerPath,
+  megaChildTrackCount,
+  needsMegaExplorer,
+  shouldShowMegaSeeAll,
+} from '@lib/header-nav.ts';
+import type { MenuItemLink } from '@lib/iwhwi-services/menu-service.ts';
+
+interface Props {
+  item: MenuItemLink;
+  lang: string;
+  pathname: string;
+  search: string;
+}
+
+const { item, lang, pathname, search } = Astro.props;
+const copy = headerNavCopy(lang);
+const explorer = needsMegaExplorer(item);
+const levels = explorer ? collectExplorerLevels(item) : [];
+const drillPath = explorer ? initialExplorerPath(item, pathname, search) : [];
+const currentLevelId = drillPath[drillPath.length - 1] ?? item.id;
+const backParent = explorer ? explorerBackParent(item, drillPath) : null;
+const backText = backParent ? explorerBackText(copy.back, backParent.label) : copy.back;
+
+/**
+ * Column count of the level-1 mega item, reused at every card level.
+ * Empty follows the child count of the level being painted.
+ */
+function cardTracks(childCount: number): number {
+  const columns = item.megaChildColumns ?? childCount;
+  return megaChildTrackCount(columns, childCount);
+}
+
+const levelViews = levels.map(({ node, depth }) => ({ node, depth }));
+---
+
+{
+  explorer ? (
+    <div
+      class="iw-header-mega-explorer relative"
+      data-mega-explorer
+      data-mega-root={item.id}
+      data-mega-path={drillPath.join(',')}
+      data-mega-current={drillPath.join(',')}
+      data-mega-back-word={copy.back}
+    >
+      <div
+        class="iw-header-mega-toolbar pointer-events-none absolute inset-x-0 top-1.5 z-10"
+        data-mega-toolbar
+        hidden={drillPath.length === 0}
+      >
+        <div class="iw-zone iw-zone--header">
+          <button
+            type="button"
+            class="iw-header-mega-back pointer-events-auto inline-flex items-center border-0 bg-transparent p-0"
+            data-mega-back
+            aria-label={backText}
+          >
+            <svg
+              class="iw-header-mega-back-icon"
+              width="14"
+              height="14"
+              viewBox="0 0 16 16"
+              fill="none"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path
+                d="M10.25 3.25 5 8l5.25 4.75"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+            <span class="iw-header-mega-back-word">{copy.back}</span>
+          </button>
+        </div>
+      </div>
+      <div class="iw-zone iw-zone--header grid gap-6 py-6 lg:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] lg:gap-10 lg:py-7">
+        <div class="iw-header-mega-intro-stack">
+          {
+            levelViews.map(({ node }) => (
+              <div
+                class="iw-header-mega-intro"
+                data-mega-intro={node.id}
+                data-mega-label={node.label}
+                hidden={node.id !== currentLevelId}
+              >
+                <span class="iw-header-mega-accent-bar" aria-hidden="true"></span>
+                <p
+                  class="iw-header-mega-heading m-0 text-lg font-semibold tracking-tight text-[#0e0d1b]"
+                  tabindex="-1"
+                  data-mega-heading={node.id}
+                >
+                  {node.label}
+                </p>
+                {node.description && (
+                  <p class="mt-2.5 mb-0 text-[0.845rem] leading-relaxed text-[#4b5563]">{node.description}</p>
+                )}
+                {shouldShowMegaSeeAll(node.href, lang) && (
+                  <a
+                    href={node.href}
+                    class="iw-header-mega-see-all mt-5 inline-flex items-center gap-1.5 text-[0.8125rem] font-semibold text-[#c13b2e] no-underline transition hover:text-[#0e0d1b]"
+                    target={node.openInNewTab ? '_blank' : undefined}
+                    rel={node.openInNewTab ? 'noopener noreferrer' : undefined}
+                  >
+                    <span>{copy.seeAll}</span>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                      <path d="M5 12h14" />
+                      <path d="m12 5 7 7-7 7" />
+                    </svg>
+                  </a>
+                )}
+              </div>
+            ))
+          }
+        </div>
+        <div class="min-w-0">
+          {
+            levelViews.map(({ node, depth }) => (
+              <ul
+                id={`header-mega-level-${node.id}`}
+                class="iw-header-mega-level iw-header-mega-grid m-0 list-none"
+                style={`--nav-cols: ${cardTracks(node.children.length)}`}
+                data-mega-level={node.id}
+                hidden={node.id !== currentLevelId}
+              >
+                {node.children.map((child) => (
+                  <HeaderMegaItem
+                    item={child}
+                    depth={depth + 1}
+                    lang={lang}
+                    pathname={pathname}
+                    search={search}
+                    drilled={drillPath.includes(child.id)}
+                  />
+                ))}
+              </ul>
+            ))
+          }
+        </div>
+      </div>
+      <div class="sr-only" aria-live="polite" aria-atomic="true" data-mega-live></div>
+    </div>
+  ) : (
+    <div class="iw-zone iw-zone--header grid gap-6 py-6 lg:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] lg:gap-10 lg:py-7">
+      <div class="iw-header-mega-intro">
+        <span class="iw-header-mega-accent-bar" aria-hidden="true"></span>
+        <p class="m-0 text-lg font-semibold tracking-tight text-[#0e0d1b]">{item.label}</p>
+        {item.description && (
+          <p class="mt-2.5 mb-0 text-[0.845rem] leading-relaxed text-[#4b5563]">{item.description}</p>
+        )}
+        {shouldShowMegaSeeAll(item.href, lang) && (
+          <a
+            href={item.href}
+            class="iw-header-mega-see-all mt-5 inline-flex items-center gap-1.5 text-[0.8125rem] font-semibold text-[#c13b2e] no-underline transition hover:text-[#0e0d1b]"
+            target={item.openInNewTab ? '_blank' : undefined}
+            rel={item.openInNewTab ? 'noopener noreferrer' : undefined}
+          >
+            <span>{copy.seeAll}</span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" />
+            </svg>
+          </a>
+        )}
+      </div>
+      <ul
+        class="iw-header-mega-grid m-0 list-none"
+        style={`--nav-cols: ${cardTracks(item.children.length)}`}
+      >
+        {item.children.map((child) => (
+          <HeaderMegaItem item={child} depth={1} lang={lang} pathname={pathname} search={search} />
+        ))}
+      </ul>
+    </div>
+  )
+}

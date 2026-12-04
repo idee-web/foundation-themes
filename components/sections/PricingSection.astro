@@ -1,0 +1,261 @@
+---
+import type { ResolvedPricingSection } from '@lib/foundation/section-types.ts';
+import type { SectionContentData } from '@lib/foundation/section-types.ts';
+import { sectionCtaLinks } from '@lib/foundation/section-cta.ts';
+import { resolvePricingPresentation } from '@lib/foundation/section-pricing.ts';
+import { getSectionThemeClasses, SECTION_THEME_BORDER, SECTION_THEME_SHELL } from '@lib/foundation/section-theme.ts';
+import ProductName from '../offers/ProductName.astro';
+import MaterialSymbol from '../icons/MaterialSymbol.astro';
+import { isProductPlanKey } from '@lib/offers/product-name.ts';
+import SectionThemeBackdrop from './SectionThemeBackdrop.astro';
+import { getNavFallbackHrefs } from '@lib/nav-fallback-hrefs.ts';
+
+interface Props {
+  section: ResolvedPricingSection;
+  lang: string;
+  isPageHeading?: boolean;
+}
+
+const { section, lang, isPageHeading = false } = Astro.props;
+const HeadingTag = isPageHeading ? 'h1' : 'h2';
+const c = section.content;
+const t = getSectionThemeClasses(section.init.theme, 'light');
+const presentation = resolvePricingPresentation(section.init, section.plans.length);
+const colCount = presentation.gridColumns;
+const cardOnDark = presentation.style === '1' || t.isColoredBg;
+const anchor = section.init.anchor_id?.trim() || undefined;
+const title = c.title?.trim() || (lang === 'fr' ? 'Des offres claires' : 'Clear offers');
+const cta = sectionCtaLinks(c as SectionContentData);
+const primaryHref =
+  cta.primaryHref || (cta.primaryLabel ? (await getNavFallbackHrefs(lang)).contact : undefined);
+const popularLabel = lang === 'fr' ? 'Populaire' : 'Popular';
+const showPlanImages = section.plans.some((plan) => Boolean(plan.imageUrl));
+const showPlanIcons = section.plans.some((plan) => Boolean(plan.icon));
+const footnotes = (c.price_note ?? '')
+  .split(/\r?\n/)
+  .map((line) => line.trim())
+  .filter(Boolean);
+---
+
+<section
+  id={anchor}
+  class={`iw-section-pricing ${SECTION_THEME_SHELL} ${SECTION_THEME_BORDER} px-5 py-20 sm:px-8 sm:py-24 lg:px-10 ${t.sectionBg}`}
+  data-visibility={section.init.visibility ?? 'always'}
+  data-section-theme={t.theme}
+  data-pricing-style={presentation.style}
+>
+  <SectionThemeBackdrop t={t} lightDotGrid={t.isLight} />
+
+  <div class="iw-section-pricing__shell relative z-10 mx-auto max-w-6xl">
+    <header class="iw-section-pricing__header">
+      <div class="iw-section-pricing__header-copy">
+        {
+          c.eyebrow?.trim() && (
+            <p class="iw-section-pricing__eyebrow">
+              <span class="iw-section-pricing__eyebrow-dot" aria-hidden="true"></span>
+              <span>{c.eyebrow}</span>
+            </p>
+          )
+        }
+        <HeadingTag class={`iw-section-pricing__heading ${t.heading}`}>{title}</HeadingTag>
+        {
+          c.subtitle?.trim() && (
+            <p class={`iw-section-pricing__subtitle ${t.body}`}>{c.subtitle}</p>
+          )
+        }
+      </div>
+
+      {
+        cta.primaryLabel && primaryHref && (
+          <div class="iw-section-pricing__header-cta">
+            <a href={primaryHref} class={`iw-btn iw-btn--secondary${t.onDarkBtn}`}>
+              <span>{cta.primaryLabel}</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" />
+              </svg>
+            </a>
+          </div>
+        )
+      }
+    </header>
+
+    {
+      section.plans.length > 0 && (
+        <ul
+          class="iw-section-pricing__grid"
+          data-pricing-cols={colCount}
+          data-pricing-media={showPlanImages ? 'true' : undefined}
+          style={`--iw-pricing-cols: ${colCount};`}
+        >
+          {section.plans.map((plan) => {
+            const hasPrice = Boolean(plan.price);
+            const hasIntro = Boolean(plan.intro);
+            const hasPlanCta = Boolean(plan.cta_label && plan.cta_url);
+            const groups = [
+              { title: plan.featuresGroupTitle1, items: plan.featuresGroup1 },
+              { title: plan.featuresGroupTitle2, items: plan.featuresGroup2 },
+              { title: plan.featuresGroupTitle3, items: plan.featuresGroup3 },
+            ];
+
+            return (
+              <li
+                class:list={[
+                  'iw-section-pricing__card',
+                  plan.highlighted && 'iw-section-pricing__card--highlighted',
+                  showPlanImages && 'iw-section-pricing__card--media',
+                ]}
+              >
+                {plan.highlighted && (
+                  <span class="iw-section-pricing__badge">{popularLabel}</span>
+                )}
+                <div class="iw-section-pricing__lead">
+                  <div class="iw-section-pricing__lead-copy">
+                    <div class="iw-section-pricing__head">
+                      <div class="iw-section-pricing__head-main">
+                        {showPlanIcons && (
+                          <span
+                            class:list={[
+                              'iw-section-pricing__icon',
+                              !plan.icon && 'iw-section-pricing__slot--placeholder',
+                            ]}
+                            aria-hidden="true"
+                          >
+                            {plan.icon && <MaterialSymbol name={plan.icon} size={22} />}
+                          </span>
+                        )}
+                        <h3 class="iw-section-pricing__name">
+                          <ProductName label={plan.name} role={isProductPlanKey(plan.planKey)} />
+                        </h3>
+                      </div>
+                    </div>
+
+                    {hasPrice ? (
+                      <div class="iw-section-pricing__price">
+                        <p class="iw-section-pricing__amount">{plan.price}</p>
+                        {plan.period && <p class="iw-section-pricing__period">{plan.period}</p>}
+                      </div>
+                    ) : (
+                      <div class="iw-section-pricing__price iw-section-pricing__slot--placeholder" aria-hidden="true" />
+                    )}
+                  </div>
+
+                  {showPlanImages ? (
+                    plan.imageUrl ? (
+                      <div class="iw-section-pricing__media">
+                        <img
+                          src={plan.imageUrl}
+                          alt=""
+                          width="156"
+                          height="156"
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      </div>
+                    ) : (
+                      <div class="iw-section-pricing__media iw-section-pricing__slot--placeholder" aria-hidden="true" />
+                    )
+                  ) : null}
+                </div>
+
+                {hasIntro ? (
+                  <p class="iw-section-pricing__intro">{plan.intro}</p>
+                ) : (
+                  <p class="iw-section-pricing__intro iw-section-pricing__slot--placeholder" aria-hidden="true" />
+                )}
+
+                {groups.map((group, index) =>
+                  group.items.length > 0 ? (
+                    <div class={`iw-section-pricing__features iw-section-pricing__features--g${index + 1}`}>
+                      {group.title && <p class="iw-section-pricing__features-kicker">{group.title}</p>}
+                      <ul class="iw-section-pricing__feature-list">
+                        {group.items.map((feature) => (
+                          <li class="iw-section-pricing__feature">
+                            <span class="iw-section-pricing__check" aria-hidden="true">
+                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                                <path d="M20 6 9 17l-5-5" />
+                              </svg>
+                            </span>
+                            <span>{feature}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : (
+                    <div
+                      class={`iw-section-pricing__features iw-section-pricing__features--g${index + 1} iw-section-pricing__slot--placeholder`}
+                      aria-hidden="true"
+                    />
+                  ),
+                )}
+
+                {hasPlanCta ? (
+                  <div class="iw-section-pricing__cta">
+                    <a
+                      href={plan.cta_url!}
+                      class:list={[
+                        'iw-btn',
+                        plan.highlighted ? 'iw-btn--accent' : 'iw-btn--secondary',
+                        cardOnDark && !plan.highlighted && 'iw-btn--on-dark',
+                      ]}
+                    >
+                      <span>{plan.cta_label}</span>
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                        <path d="M5 12h14" />
+                        <path d="m12 5 7 7-7 7" />
+                      </svg>
+                    </a>
+                  </div>
+                ) : (
+                  <div class="iw-section-pricing__cta iw-section-pricing__slot--placeholder" aria-hidden="true" />
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )
+    }
+
+    {
+      footnotes.length > 0 && (
+        <aside class="iw-section-pricing__footnotes" aria-label={lang === 'fr' ? 'Précisions tarifaires et conditions' : 'Pricing details and conditions'}>
+          {footnotes.map((line) => (
+            <p class="iw-section-pricing__footnote">{line}</p>
+          ))}
+        </aside>
+      )
+    }
+  </div>
+</section>
+
+{/* Critical first-paint layout: avoid FOUC with absolute media before CSS bundle applies */}
+<style is:inline>
+  .iw-section-pricing__lead {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.65rem;
+    min-width: 0;
+  }
+  .iw-section-pricing__lead-copy {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .iw-section-pricing__card--media {
+    --iw-pricing-media-size: clamp(7.25rem, 24vw, 9.75rem);
+  }
+  .iw-section-pricing__media {
+    flex: 0 0 var(--iw-pricing-media-size, 8rem);
+    width: var(--iw-pricing-media-size, 8rem);
+    height: var(--iw-pricing-media-size, 8rem);
+    margin: 0;
+    padding: 0;
+    background: transparent;
+  }
+  .iw-section-pricing__media img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+</style>

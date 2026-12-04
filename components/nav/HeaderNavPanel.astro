@@ -1,0 +1,95 @@
+---
+import HeaderMegaPanel from './HeaderMegaPanel.astro';
+import HeaderNavCascade from './HeaderNavCascade.astro';
+import HeaderNavColumns from './HeaderNavColumns.astro';
+import HeaderNavList from './HeaderNavList.astro';
+import { headerNavCopy } from '@lib/header-nav.ts';
+import { resolveMenuPanel } from '@lib/menu/children-display.ts';
+import type { MenuItemLink } from '@lib/iwhwi-services/menu-service.ts';
+
+interface Props {
+  item: MenuItemLink;
+  lang: string;
+  pathname: string;
+  search: string;
+}
+
+const { item, lang, pathname, search } = Astro.props;
+const copy = headerNavCopy(lang);
+const panel = resolveMenuPanel(item);
+const flyout = panel.kind === 'dropdown';
+const style = flyout ? panel.dropdownStyle : panel.megaStyle;
+const panelId = `header-mega-${item.id}`;
+---
+
+<div
+  id={panelId}
+  class:list={[
+    flyout
+      ? 'iw-header-flyout iw-header-nav-flyout absolute top-full left-0 z-50 w-max max-w-[calc(100vw-2rem)] min-w-[14rem] rounded-xl border border-[#0e0d1b]/10 bg-white/95 shadow-[0_22px_48px_-14px_rgba(14,13,27,0.18)] backdrop-blur-xl'
+      : 'iw-header-mega-panel',
+  ]}
+  hidden
+  data-header-mega-panel={item.id}
+  data-panel-kind={panel.kind}
+  data-panel-style={style}
+>
+  {
+    style === 'cards' ? (
+      <HeaderMegaPanel item={item} lang={lang} pathname={pathname} search={search} />
+    ) : (
+      <div
+        class:list={[
+          'iw-header-nav-branch',
+          flyout ? 'p-2' : 'iw-zone iw-zone--header grid items-start gap-6 py-6 lg:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] lg:gap-10 lg:py-8',
+        ]}
+      >
+        {
+          !flyout && (
+            <div class="iw-header-mega-intro">
+              <p class="m-0 text-lg font-semibold text-[#0e0d1b]">{item.label}</p>
+              {item.description && (
+                <p class="mt-2 mb-0 text-sm leading-relaxed text-[#4b5563]">{item.description}</p>
+              )}
+              <a
+                href={item.href}
+                class="iw-header-mega-see-all mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[#c13b2e] no-underline transition hover:text-[#0e0d1b]"
+                target={item.openInNewTab ? '_blank' : undefined}
+                rel={item.openInNewTab ? 'noopener noreferrer' : undefined}
+              >
+                <span>{copy.seeAll}</span>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                  <path d="M5 12h14" />
+                  <path d="m12 5 7 7-7 7" />
+                </svg>
+              </a>
+            </div>
+          )
+        }
+        <div class="iw-header-nav-stage min-w-0">
+          {
+            style === 'columns' ? (
+              <HeaderNavColumns
+                parent={item}
+                lang={lang}
+                pathname={pathname}
+                search={search}
+                columns={item.megaChildColumns}
+              />
+            ) : style === 'cascade' ? (
+              <HeaderNavCascade
+                parent={item}
+                depth={0}
+                lang={lang}
+                pathname={pathname}
+                search={search}
+              />
+            ) : (
+              <HeaderNavList parent={item} lang={lang} pathname={pathname} search={search} />
+            )
+          }
+        </div>
+      </div>
+    )
+  }
+</div>

@@ -1,0 +1,110 @@
+---
+import MaterialSymbol from '../icons/MaterialSymbol.astro';
+import { canMegaDrill, formatMenuChildCount, headerNavCopy, isNavItemCurrent } from '@lib/header-nav.ts';
+import { isMenuHrefCurrent, type MenuItemLink } from '@lib/iwhwi-services/menu-service.ts';
+
+interface Props {
+  item: MenuItemLink;
+  depth: number;
+  lang: string;
+  pathname: string;
+  search: string;
+  drilled?: boolean;
+  /** When false, children stay links. The explorer sets this true so the drill button shows. */
+  allowDrill?: boolean;
+}
+
+const { item, depth, lang, pathname, search, drilled = false, allowDrill = true } = Astro.props;
+const copy = headerNavCopy(lang);
+const current = isMenuHrefCurrent(item.href, pathname, search) || isNavItemCurrent(item, pathname, search);
+const drillable = allowDrill && canMegaDrill(item, depth);
+const levelId = `header-mega-level-${item.id}`;
+const triggerLabel = `${item.label}, ${copy.submenu}`;
+const countLabel = formatMenuChildCount(
+  item.children.length,
+  item.childrenNounOne,
+  item.childrenNounMany,
+  copy.childCount,
+);
+---
+
+<li
+  class:list={[
+    'iw-header-mega-card group min-w-0 overflow-hidden rounded-2xl border border-[#0e0d1b]/10 bg-white transition duration-200 hover:-translate-y-0.5 hover:border-[#7e2b97]/30 hover:shadow-[0_16px_36px_-14px_rgba(14,13,27,0.16)]',
+    !item.imageUrl && 'iw-header-mega-card--icon',
+    drillable && 'iw-header-mega-card--parent',
+    current && 'is-current',
+  ]}
+>
+  <span class:list={['iw-header-mega-card-media', !item.imageUrl && 'iw-header-mega-card-media--icon']}>
+    {
+      item.imageUrl ? (
+        <img
+          src={item.imageUrl}
+          alt={item.imageAlt || ''}
+          width="512"
+          height="512"
+          class="h-full w-full object-contain"
+          loading="lazy"
+        />
+      ) : (
+        <span class="iw-header-mega-card-icon-badge" aria-hidden="true">
+          <MaterialSymbol name={item.icon || 'layers'} size={20} />
+        </span>
+      )
+    }
+  </span>
+  <a
+    href={item.href}
+    class="iw-header-mega-card-title"
+    aria-current={current ? 'page' : undefined}
+    target={item.openInNewTab ? '_blank' : undefined}
+    rel={item.openInNewTab ? 'noopener noreferrer' : undefined}
+  >
+    {!item.imageUrl && item.icon && <MaterialSymbol name={item.icon} size={16} />}
+    <span class="flex-1">{item.label}</span>
+    <svg
+      class="iw-header-mega-card-arrow mt-0.5 shrink-0 opacity-0 transition duration-200 group-hover:translate-x-0.5 group-hover:opacity-100"
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2.2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M5 12h14" />
+      <path d="m12 5 7 7-7 7" />
+    </svg>
+  </a>
+  <p class="iw-header-mega-card-desc">{item.description}</p>
+  <div class="iw-header-mega-card-foot">
+    {
+      drillable && (
+        <button
+          type="button"
+          class="iw-header-mega-drill"
+          aria-expanded={drilled ? 'true' : 'false'}
+          aria-controls={levelId}
+          aria-label={triggerLabel}
+          data-mega-drill={item.id}
+        >
+          <span class="text-xs font-semibold">{countLabel}</span>
+          <MaterialSymbol name="chevron_right" size={16} />
+        </button>
+      )
+    }
+  </div>
+  <a
+    href={item.href}
+    class="iw-header-mega-card-stretch"
+    tabindex="-1"
+    aria-hidden="true"
+    target={item.openInNewTab ? '_blank' : undefined}
+    rel={item.openInNewTab ? 'noopener noreferrer' : undefined}
+  >
+  </a>
+</li>

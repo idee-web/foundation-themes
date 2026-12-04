@@ -1,0 +1,100 @@
+---
+import type { ResolvedSection } from '@lib/foundation/section-types.ts';
+import { getSectionThemeClasses, SECTION_THEME_BORDER, SECTION_THEME_SHELL } from '@lib/foundation/section-theme.ts';
+import SectionThemeBackdrop from './SectionThemeBackdrop.astro';
+import SectionFoundationImage from './SectionFoundationImage.astro';
+import {
+  isFoundationImageCentered,
+  isFoundationImageOnRight,
+} from '@lib/foundation/preview-demo-media.ts';
+
+interface Props {
+  section: ResolvedSection;
+  lang: string;
+}
+
+const { section, lang } = Astro.props;
+const c = section.content;
+const t = getSectionThemeClasses(section.init.theme, 'dark');
+const quote = c.quote_text?.trim() || (lang === 'fr' ? 'Une marque forte se construit dans la cohérence et la confiance.' : 'A strong brand is built on consistency and trust.');
+const author = c.quote_author?.trim() || '';
+const role = c.quote_role?.trim() || '';
+const anchor = section.init.anchor_id?.trim() || undefined;
+const imageRight = isFoundationImageOnRight(section.init.image_position);
+const imageCentered = isFoundationImageCentered(section.init.image_position);
+const showImage = Boolean(section.imageUrl?.trim());
+const imageSide = imageCentered ? 'center' : imageRight ? 'right' : 'left';
+---
+
+<section
+  id={anchor}
+  class={`iw-section-quote ${SECTION_THEME_SHELL} ${SECTION_THEME_BORDER} px-6 py-20 sm:py-28 ${t.sectionBg}`}
+  data-visibility={section.init.visibility ?? 'always'}
+  data-section-theme={t.theme}
+>
+  <SectionThemeBackdrop t={t} />
+
+  <div
+    class:list={[
+      'relative z-10 mx-auto',
+      showImage && !imageCentered ? 'max-w-5xl' : 'max-w-3xl',
+      !showImage && 'text-center',
+    ]}
+  >
+    {
+      showImage ? (
+        <div
+          class:list={[
+            'iw-quote-split',
+            imageCentered ? 'iw-quote-split--center' : 'iw-quote-split--media',
+          ]}
+          data-preview-split-grid
+          data-image-side={imageSide}
+        >
+          <div
+            class:list={[
+              'iw-quote-media',
+              !imageCentered && (imageRight ? 'md:order-2' : 'md:order-1'),
+            ]}
+            data-preview-media-col
+            data-preview-media
+          >
+            <SectionFoundationImage
+              src={section.imageUrl!}
+              alt={c.image_alt?.trim() || author || (lang === 'fr' ? 'Auteur de la citation' : 'Quote author')}
+              position={section.init.image_position}
+              width={480}
+              height={480}
+              layout="avatar"
+            />
+          </div>
+          <blockquote
+            class:list={[
+              'iw-quote-copy',
+              !imageCentered && (imageRight ? 'md:order-1' : 'md:order-2'),
+            ]}
+            data-preview-copy-col
+          >
+            <p class="text-[clamp(1.25rem,3vw,1.75rem)] leading-[1.45] italic m-0">{quote}</p>
+            {(author || role) && (
+              <footer class="mt-6 text-sm">
+                {author && <cite class="not-italic font-semibold">{author}</cite>}
+                {role && <span class={`block mt-1 text-[0.875rem] ${t.body}`}>{role}</span>}
+              </footer>
+            )}
+          </blockquote>
+        </div>
+      ) : (
+        <blockquote class="m-0">
+          <p class="text-[clamp(1.25rem,3vw,1.75rem)] leading-[1.45] italic m-0">{quote}</p>
+          {(author || role) && (
+            <footer class="mt-6 text-sm">
+              {author && <cite class="not-italic font-semibold">{author}</cite>}
+              {role && <span class={`block mt-1 text-[0.875rem] ${t.body}`}>{role}</span>}
+            </footer>
+          )}
+        </blockquote>
+      )
+    }
+  </div>
+</section>

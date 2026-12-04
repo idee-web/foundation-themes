@@ -1,0 +1,105 @@
+---
+import type { ResolvedQuotesSection } from '@lib/foundation/section-types.ts';
+import type { SectionContentData } from '@lib/foundation/section-types.ts';
+import { sectionCtaLinks } from '@lib/foundation/section-cta.ts';
+import { authorInitials } from '@lib/foundation/section-quotes.ts';
+import { getSectionThemeClasses, SECTION_THEME_BORDER, SECTION_THEME_SHELL } from '@lib/foundation/section-theme.ts';
+import SectionThemeBackdrop from './SectionThemeBackdrop.astro';
+import { getNavFallbackHrefs } from '@lib/nav-fallback-hrefs.ts';
+
+interface Props {
+  section: ResolvedQuotesSection;
+  lang: string;
+}
+
+const { section, lang } = Astro.props;
+const c = section.content;
+const t = getSectionThemeClasses(section.init.theme, 'brand');
+const anchor = section.init.anchor_id?.trim() || undefined;
+const title = c.title?.trim() || (lang === 'fr' ? 'Ils en parlent' : 'What they say');
+const cta = sectionCtaLinks(c as SectionContentData);
+const primaryHref =
+  cta.primaryHref || (cta.primaryLabel ? (await getNavFallbackHrefs(lang)).contact : undefined);
+const popularLabel = lang === 'fr' ? 'Note' : 'Rating';
+---
+
+<section
+  id={anchor}
+  class={`iw-section-quotes ${SECTION_THEME_SHELL} ${SECTION_THEME_BORDER} px-6 py-20 sm:py-28 ${t.sectionBg}`}
+  data-visibility={section.init.visibility ?? 'always'}
+  data-section-theme={t.theme}
+>
+  <SectionThemeBackdrop t={t} lightDotGrid={t.isLight} />
+
+  <div class="relative z-10 mx-auto max-w-6xl">
+    {
+      c.eyebrow?.trim() && (
+        <p class={`text-xs font-semibold uppercase tracking-[0.3em] ${t.eyebrow}`}>{c.eyebrow}</p>
+      )
+    }
+    <h2 class={`mt-4 max-w-3xl text-3xl font-semibold tracking-tight sm:text-4xl ${t.heading}`}>{title}</h2>
+    {
+      c.subtitle?.trim() && (
+        <p class={`mt-6 max-w-2xl text-lg leading-relaxed ${t.body}`}>{c.subtitle}</p>
+      )
+    }
+
+    {
+      section.quotes.length > 0 && (
+        <ul class="mt-12 grid gap-6 md:grid-cols-3">
+          {section.quotes.map((item) => (
+            <li
+              class:list={[
+                'flex flex-col rounded-2xl border p-6 shadow-sm',
+                t.isLight
+                  ? 'border-brand-green/12 bg-white'
+                  : 'border-white/15 bg-white/5',
+              ]}
+            >
+              <div class="flex items-center gap-3">
+                <span
+                  class:list={[
+                    'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-semibold',
+                    t.isLight ? 'bg-brand-green text-white' : 'bg-white/15 text-white',
+                  ]}
+                  aria-hidden="true"
+                >
+                  {authorInitials(item.author)}
+                </span>
+                <div>
+                  <p class={`m-0 font-semibold ${t.heading}`}>{item.author}</p>
+                  {item.role && <p class={`m-0 mt-0.5 text-sm ${t.muted}`}>{item.role}</p>}
+                </div>
+              </div>
+              {item.rating != null && (
+                <p class={`mt-4 m-0 text-sm ${t.muted}`}>
+                  <span class="sr-only">{popularLabel} {item.rating} / 5</span>
+                  <span aria-hidden="true">{'★'.repeat(item.rating)}{'☆'.repeat(5 - item.rating)}</span>
+                </p>
+              )}
+              {item.quote && (
+                <blockquote class="mt-4 m-0">
+                  <p class={`m-0 text-base leading-relaxed italic ${t.body}`}>{item.quote}</p>
+                </blockquote>
+              )}
+            </li>
+          ))}
+        </ul>
+      )
+    }
+
+    {
+      c.disclaimer?.trim() && (
+        <p class={`mt-8 max-w-3xl text-sm leading-relaxed ${t.muted}`}>{c.disclaimer}</p>
+      )
+    }
+
+    {
+      cta.primaryLabel && primaryHref && (
+        <a href={primaryHref} class={`iw-btn iw-btn--primary mt-10${t.onDarkBtn}`}>
+          {cta.primaryLabel}
+        </a>
+      )
+    }
+  </div>
+</section>

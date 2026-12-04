@@ -1,0 +1,320 @@
+---
+import type { ResolvedSection } from '@lib/foundation/section-types.ts';
+import { hasSectionCmsImage } from '@lib/foundation/section-types.ts';
+import { getSectionThemeClasses, SECTION_THEME_BORDER, SECTION_THEME_SHELL } from '@lib/foundation/section-theme.ts';
+import { sectionCtaLinks } from '@lib/foundation/section-cta.ts';
+import { getLocalizedPageHref } from '@lib/iwhwi-services/page-service.ts';
+import { isFoundationImageOnRight } from '@lib/foundation/preview-demo-media.ts';
+import { parseFoundationSectionItems } from '@lib/foundation/section-items.ts';
+import { parseFoundationImageCard } from '@lib/foundation/image-card.ts';
+import SectionThemeBackdrop from './SectionThemeBackdrop.astro';
+import FoundationImageCard from './FoundationImageCard.astro';
+import FoundationSectionItemsGrid from './FoundationSectionItemsGrid.astro';
+import { sanitizeCmsHtml } from '@lib/sanitize-cms-html.ts';
+import { parsePriceSubtitle } from '@lib/foundation/price-subtitle.ts';
+
+interface Props {
+  section: ResolvedSection;
+  lang: string;
+  /** Foundation preview demo page. */
+  previewMode?: boolean;
+}
+
+const { section, lang, previewMode } = Astro.props;
+const c = section.content;
+const t = getSectionThemeClasses(section.init.theme, 'light');
+
+const eyebrow = c.eyebrow?.trim();
+const title = c.title?.trim() || (lang === 'fr' ? 'Bienvenue' : 'Welcome');
+const subtitle = c.subtitle?.trim();
+const cta = sectionCtaLinks(c);
+const primaryLabel = cta.primaryLabel;
+const homeHref = `/${lang}`;
+const primaryHref = cta.primaryHref || (primaryLabel ? homeHref : undefined);
+const secondaryLabel = cta.secondaryLabel;
+let secondaryHref = cta.secondaryHref || '';
+if (secondaryLabel && !secondaryHref) {
+  secondaryHref = previewMode
+    ? `/${lang}/vos-besoins`
+    : (await getLocalizedPageHref(lang, ['vos-besoins', 'your-needs'])) || '';
+}
+const anchor = section.init.anchor_id?.trim() || undefined;
+const imageRight = isFoundationImageOnRight(section.init.image_position);
+const copyFirst = imageRight;
+
+const hasHeroVisual =
+  Boolean(previewMode) ||
+  hasSectionCmsImage(section) ||
+  parseFoundationImageCard(section.imageCard, section.init.theme, {
+    fallbackCtaHref: homeHref,
+    previewIncludeAllItems: previewMode,
+  }) !== null;
+
+const contentItems = parseFoundationSectionItems(c, section.init.theme, { fallbackTheme: t.theme });
+const showContentFooter = contentItems != null && contentItems.items.length > 0;
+const bodyHtml = sanitizeCmsHtml(c.body);
+const hasActions = Boolean((primaryLabel && primaryHref) || (secondaryLabel && secondaryHref));
+const priceParts = subtitle ? parsePriceSubtitle(subtitle) : null;
+---
+
+<section
+  id={anchor}
+  class={`iw-hero ${SECTION_THEME_SHELL} ${SECTION_THEME_BORDER} ${t.sectionBg}`}
+  aria-labelledby="hero-heading"
+  data-visibility={section.init.visibility ?? 'always'}
+  data-section-theme={t.theme}
+>
+  <SectionThemeBackdrop t={t} lightDotGrid={t.isLight} />
+
+  <div class="iw-hero__shell relative z-10 mx-auto max-w-6xl px-5 pb-16 pt-10 sm:px-8 sm:pb-20 sm:pt-14 lg:px-10 lg:pb-22 lg:pt-16">
+    <div class="grid items-start gap-10 md:grid-cols-12 md:gap-12 lg:gap-14" data-preview-split-grid>
+      <div
+        class:list={[
+          'iw-section-col',
+          hasHeroVisual ? 'max-w-2xl md:col-span-6 xl:col-span-7' : 'max-w-3xl md:col-span-12',
+          hasHeroVisual && (copyFirst ? 'md:order-1' : 'md:order-2'),
+        ]}
+        data-preview-copy-col
+      >
+        {eyebrow && (
+          <p class="iw-hero__eyebrow hero-rise hero-rise-d1">
+            <span class="iw-hero__eyebrow-dot" aria-hidden="true"></span>
+            <span>{eyebrow}</span>
+          </p>
+        )}
+        <h1
+          id="hero-heading"
+          class={`iw-hero__heading hero-rise hero-rise-d2 ${t.heading}`}
+        >
+          {title}
+        </h1>
+        {priceParts ? (
+          <p class="iw-hero__price hero-rise hero-rise-d3">
+            {priceParts.prefix && <span class="iw-hero__price-prefix">{priceParts.prefix}</span>}
+            <span class="iw-hero__price-line">
+              <span class="iw-hero__price-amount">{priceParts.amount} €</span>
+              {priceParts.period && <span class="iw-hero__price-period">{priceParts.period}</span>}
+            </span>
+          </p>
+        ) : (
+          subtitle && (
+            <p class="iw-hero__subtitle hero-rise hero-rise-d3">
+              {subtitle}
+            </p>
+          )
+        )}
+        {c.body?.trim() && (
+          <div
+            class:list={[
+              'iw-hero__body hero-rise max-w-2xl text-[1.03rem] leading-relaxed [&>p]:m-0 [&>p+p]:mt-4',
+              subtitle ? 'hero-rise-d4 mt-5' : 'hero-rise-d3 mt-6',
+            ]}
+            set:html={bodyHtml}
+          />
+        )}
+
+        {hasActions && (
+          <div
+            class:list={[
+              'hero-rise iw-btn-row mt-8',
+              c.body?.trim() ? 'hero-rise-d5' : 'hero-rise-d4',
+            ]}
+          >
+            {primaryLabel && primaryHref && (
+              <a
+                href={primaryHref}
+                class="iw-btn iw-btn--accent"
+                target={cta.primaryExternal ? '_blank' : undefined}
+                rel={cta.primaryExternal ? 'noopener noreferrer' : undefined}
+              >
+                <span>{primaryLabel}</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                  <path d="M5 12h14" />
+                  <path d="m12 5 7 7-7 7" />
+                </svg>
+              </a>
+            )}
+            {secondaryLabel && secondaryHref && (
+              <a
+                href={secondaryHref}
+                class={`iw-btn iw-btn--secondary${t.onDarkBtn}`}
+                target={cta.secondaryExternal ? '_blank' : undefined}
+                rel={cta.secondaryExternal ? 'noopener noreferrer' : undefined}
+              >
+                <span>{secondaryLabel}</span>
+              </a>
+            )}
+          </div>
+        )}
+      </div>
+
+      {hasHeroVisual && (
+        <div
+          class:list={[
+            'iw-section-col relative md:col-span-6 xl:col-span-5',
+            copyFirst ? 'md:order-2' : 'md:order-1',
+          ]}
+          data-preview-media-col
+          data-preview-media
+        >
+          <FoundationImageCard
+            section={section}
+            lang={lang}
+            fallbackCtaHref={homeHref}
+            previewIncludeAllItems={previewMode}
+            imageLoading="eager"
+            imagePriority="high"
+            animateClass="hero-rise hero-rise-d6 relative mx-auto max-w-md md:max-w-none md:pt-2"
+          />
+        </div>
+      )}
+    </div>
+
+    {showContentFooter && (
+      <footer class={`hero-rise hero-rise-d7 mt-12 border-t pt-8 sm:mt-14 sm:pt-10 ${t.isColoredBg ? 'border-white/12' : 'border-brand-green/10'}`}>
+        <FoundationSectionItemsGrid
+          content={c}
+          sectionTheme={section.init.theme}
+          fallbackTheme={t.theme}
+          lang={lang}
+        />
+      </footer>
+    )}
+  </div>
+</section>
+
+<style>
+  .iw-hero[data-section-theme='dark'],
+  .iw-hero[data-section-theme='brand'] {
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+
+  @media (min-width: 1024px) {
+    :global(body:not(:has(.foundation-preview-page))) .iw-hero__shell {
+      max-width: 79rem;
+    }
+  }
+
+  .iw-hero__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.52rem;
+    width: fit-content;
+    margin: 0 0 1.15rem;
+    padding: 0.36rem 0.88rem;
+    border-radius: 999px;
+    border: 1px solid rgba(193, 59, 46, 0.28);
+    background: rgba(193, 59, 46, 0.08);
+    color: var(--color-brand-gold-accessible, #c13b2e);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .iw-hero__eyebrow-dot {
+    width: 0.44rem;
+    height: 0.44rem;
+    border-radius: 999px;
+    background: #ff6141;
+    box-shadow: 0 0 10px rgba(255, 97, 65, 0.85);
+    flex-shrink: 0;
+  }
+
+  .iw-hero[data-section-theme='dark'] .iw-hero__eyebrow,
+  .iw-hero[data-section-theme='brand'] .iw-hero__eyebrow {
+    border-color: rgba(255, 122, 92, 0.42);
+    background: linear-gradient(90deg, rgba(193, 59, 46, 0.24) 0%, rgba(126, 43, 151, 0.24) 100%);
+    color: #ffb4a4;
+  }
+
+  .iw-hero .iw-hero__heading {
+    margin: 0;
+    font-size: clamp(2.1rem, 3.6vw, 3.15rem);
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.028em;
+    text-wrap: balance;
+  }
+
+  .iw-hero[data-section-theme='dark'] .iw-hero__heading,
+  .iw-hero[data-section-theme='brand'] .iw-hero__heading {
+    color: #ffffff;
+  }
+
+  .iw-hero__subtitle {
+    margin: 1.2rem 0 0;
+    max-width: 42rem;
+    font-size: clamp(1.02rem, 1.15vw, 1.15rem);
+    line-height: 1.62;
+    color: var(--color-text-muted, #4b5563);
+  }
+
+  .iw-hero__price {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.35rem;
+    margin: 1.15rem 0 0;
+  }
+
+  .iw-hero__price-prefix {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    line-height: 1.2;
+    color: var(--color-text-muted, #4b5563);
+  }
+
+  .iw-hero__price-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.45rem 0.7rem;
+  }
+
+  .iw-hero__price-amount {
+    font-size: clamp(2.75rem, 4.6vw, 4rem);
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    line-height: 0.95;
+    font-variant-numeric: tabular-nums;
+    color: #0e0d1b;
+  }
+
+  .iw-hero__price-period {
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--color-brand-gold-accessible, #c13b2e);
+  }
+
+  .iw-hero[data-section-theme='dark'] .iw-hero__subtitle,
+  .iw-hero[data-section-theme='brand'] .iw-hero__subtitle,
+  .iw-hero[data-section-theme='dark'] .iw-hero__body,
+  .iw-hero[data-section-theme='brand'] .iw-hero__body {
+    color: rgba(244, 244, 250, 0.9);
+  }
+
+  .iw-hero[data-section-theme='dark'] .iw-hero__price-amount,
+  .iw-hero[data-section-theme='brand'] .iw-hero__price-amount {
+    color: #ffffff;
+  }
+
+  .iw-hero[data-section-theme='dark'] .iw-hero__price-prefix,
+  .iw-hero[data-section-theme='brand'] .iw-hero__price-prefix {
+    color: rgba(244, 244, 250, 0.72);
+  }
+
+  .iw-hero[data-section-theme='dark'] .iw-hero__price-period,
+  .iw-hero[data-section-theme='brand'] .iw-hero__price-period {
+    color: #ffb4a4;
+  }
+
+  .iw-hero[data-section-theme='dark'] a:focus-visible,
+  .iw-hero[data-section-theme='brand'] a:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 5px rgba(193, 59, 46, 0.85);
+  }
+</style>
