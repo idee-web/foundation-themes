@@ -1,0 +1,198 @@
+---
+import { demoImageSources } from '@lib/foundation/demo-image-sources.ts';
+import type { ResolvedSection } from '@lib/foundation/section-types.ts';
+import { sectionCtaLinks } from '@lib/foundation/section-cta.ts';
+import { getSectionThemeClasses, SECTION_THEME_BORDER, SECTION_THEME_SHELL } from '@lib/foundation/section-theme.ts';
+import { parseFoundationSectionItems } from '@lib/foundation/section-items.ts';
+import {
+  hasFoundationImageSideLayout,
+  isFoundationImageOnRight,
+} from '@lib/foundation/preview-demo-media.ts';
+import SectionThemeBackdrop from './SectionThemeBackdrop.astro';
+import FoundationImageCard from './FoundationImageCard.astro';
+import FoundationSectionItemsGrid from './FoundationSectionItemsGrid.astro';
+import { sanitizeCmsHtml } from '@lib/sanitize-cms-html.ts';
+
+interface Props {
+  section: ResolvedSection;
+  lang: string;
+}
+
+const { section, lang } = Astro.props;
+const c = section.content;
+const t = getSectionThemeClasses(section.init.theme, 'light');
+const title = c.title?.trim() || (lang === 'fr' ? 'Nos atouts' : 'What we offer');
+const featureImage = demoImageSources(section.imageUrl?.trim() || '', 'wide');
+const anchor = section.init.anchor_id?.trim() || undefined;
+const contentItems = parseFoundationSectionItems(c, section.init.theme, { fallbackTheme: t.theme });
+const showContentItems = contentItems != null && contentItems.items.length > 0;
+const bodyHtml = sanitizeCmsHtml(c.body);
+
+const sideImageLayout = hasFoundationImageSideLayout(section.init.image_position);
+const imageRight = isFoundationImageOnRight(section.init.image_position);
+const copyFirst = imageRight;
+const { primaryHref, primaryLabel } = sectionCtaLinks(c);
+---
+
+<section
+  id={anchor}
+  class={`${SECTION_THEME_SHELL} ${SECTION_THEME_BORDER} py-20 sm:py-28 ${t.isColoredBg ? 'bg-brand-green text-white' : ''}`}
+  data-visibility={section.init.visibility ?? 'always'}
+  data-section-theme={t.theme}
+>
+  <SectionThemeBackdrop t={t} lightDotGrid={t.isLight} />
+
+  <div class="relative z-10 px-6">
+    {
+      sideImageLayout ? (
+        <div class="mx-auto max-w-6xl">
+          <div class="grid items-start gap-10 md:grid-cols-12 md:gap-12 lg:gap-14" data-preview-split-grid>
+            <div
+              class:list={[
+                'iw-section-col max-w-2xl md:col-span-6 xl:col-span-7',
+                copyFirst ? 'md:order-1' : 'md:order-2',
+              ]}
+              data-preview-copy-col
+            >
+              {c.eyebrow?.trim() && (
+                <p class={`text-xs font-semibold uppercase tracking-[0.3em] ${t.eyebrow}`}>
+                  {c.eyebrow}
+                </p>
+              )}
+              <h2 class={`mt-4 text-3xl font-semibold tracking-tight sm:text-4xl ${t.heading}`}>
+                {title}
+              </h2>
+              {c.subtitle?.trim() && (
+                <p class={`mt-6 max-w-xl text-lg leading-relaxed ${t.isColoredBg ? 'text-white/88' : 'text-brand-ink/[0.88]'}`}>
+                  {c.subtitle}
+                </p>
+              )}
+
+              {c.body?.trim() && (
+                <div class="mt-10 flex flex-col gap-4 rounded-xl border border-brand-gold/30 bg-[#ebe5db] px-5 py-8 sm:px-8 sm:flex-row sm:items-center sm:text-left">
+                  <span class="inline-flex h-12 w-12 shrink-0 items-center justify-center self-center rounded-full border border-brand-green/15 bg-white text-brand-green sm:self-center" aria-hidden="true">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+                    </svg>
+                  </span>
+                  <div class="flex-1 text-base leading-relaxed text-brand-ink/[0.88] sm:text-lg [&>p]:m-0" set:html={bodyHtml} />
+                </div>
+              )}
+
+              {primaryLabel && primaryHref && (
+                <div class="mt-10">
+                  <a href={primaryHref} class={`iw-btn iw-btn--primary${t.onDarkBtn}`}>
+                    {primaryLabel}
+                    <span aria-hidden="true">→</span>
+                  </a>
+                </div>
+              )}
+            </div>
+
+            <div
+              class:list={[
+                'iw-section-col relative md:col-span-6 xl:col-span-5',
+                copyFirst ? 'md:order-2' : 'md:order-1',
+              ]}
+              data-preview-media-col
+              data-preview-media
+            >
+              <FoundationImageCard
+                section={section}
+                lang={lang}
+                fallbackCtaHref={primaryHref}
+                animateClass="relative mx-auto max-w-md md:max-w-none md:pt-4"
+              />
+            </div>
+          </div>
+
+          {showContentItems ? (
+            <footer class={`mt-16 border-t pt-8 sm:mt-20 sm:pt-10 ${t.isColoredBg ? 'border-white/15' : 'border-brand-green/10'}`}>
+              <FoundationSectionItemsGrid
+                content={c}
+                sectionTheme={section.init.theme}
+                fallbackTheme={t.theme}
+                lang={lang}
+              />
+            </footer>
+          ) : (
+            <p class="mt-16 text-center text-brand-ink/60">
+              {lang === 'fr' ? 'Contenu à venir.' : 'Content coming soon.'}
+            </p>
+          )}
+        </div>
+      ) : (
+        <>
+          <div class="mx-auto max-w-3xl text-center">
+            {c.eyebrow?.trim() && (
+              <p class={`text-xs font-semibold uppercase tracking-[0.3em] ${t.eyebrow}`}>
+                {c.eyebrow}
+              </p>
+            )}
+            <h2 class={`mt-4 text-3xl font-semibold tracking-tight sm:text-4xl ${t.heading}`}>
+              {title}
+            </h2>
+            {c.subtitle?.trim() && (
+              <p class={`mx-auto mt-6 max-w-2xl text-lg leading-relaxed ${t.isColoredBg ? 'text-white/88' : 'text-brand-ink/[0.88]'}`}>
+                {c.subtitle}
+              </p>
+            )}
+          </div>
+
+          {section.imageUrl && (
+            <figure class="relative mx-auto mt-14 max-w-4xl overflow-hidden rounded-[1.35rem] shadow-[0_24px_65px_-28px_rgba(29,27,1,0.2)] ring-2 ring-white/90">
+              <div class="absolute -right-2 -top-2 hidden h-[calc(100%+14px)] w-[calc(100%+14px)] rounded-[1.35rem] border border-brand-gold/35 bg-transparent sm:block" aria-hidden="true"></div>
+              <div class="relative overflow-hidden rounded-[1.35rem] border border-brand-green/12">
+                <img
+                  src={section.imageUrl}
+                  alt={c.image_alt?.trim() || ''}
+                  width="1600"
+                  height="900"
+                  class="aspect-[16/9] w-full object-cover object-center sm:aspect-[2/1]"
+                  loading="lazy"
+                  decoding="async"
+                  srcset={featureImage.srcset}
+                  sizes={featureImage.sizes}
+                />
+              </div>
+            </figure>
+          )}
+
+          {showContentItems ? (
+            <FoundationSectionItemsGrid
+              content={c}
+              sectionTheme={section.init.theme}
+              fallbackTheme={t.theme}
+              lang={lang}
+              class="mx-auto mt-14 max-w-6xl"
+            />
+          ) : (
+            <p class="mx-auto mt-14 text-center text-brand-ink/60">
+              {lang === 'fr' ? 'Contenu à venir.' : 'Content coming soon.'}
+            </p>
+          )}
+
+          {c.body?.trim() && (
+            <div class="mx-auto mt-12 flex max-w-3xl flex-col gap-4 rounded-xl border border-brand-gold/30 bg-[#ebe5db] px-8 py-8 text-center sm:flex-row sm:items-center sm:text-left">
+              <span class="inline-flex h-12 w-12 shrink-0 items-center justify-center self-center rounded-full border border-brand-green/15 bg-white text-brand-green sm:self-center" aria-hidden="true">
+                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+                </svg>
+              </span>
+              <div class="flex-1 text-base leading-relaxed text-brand-ink/[0.88] sm:text-lg [&>p]:m-0" set:html={bodyHtml} />
+            </div>
+          )}
+
+          {primaryLabel && primaryHref && (
+            <div class="mt-10 flex justify-center">
+              <a href={primaryHref} class="iw-btn iw-btn--primary">
+                {primaryLabel}
+                <span aria-hidden="true">→</span>
+              </a>
+            </div>
+          )}
+        </>
+      )
+    }
+  </div>
+</section>

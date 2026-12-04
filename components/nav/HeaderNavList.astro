@@ -1,0 +1,60 @@
+---
+import MaterialSymbol from '../icons/MaterialSymbol.astro';
+import HeaderNavAnchor from './HeaderNavAnchor.astro';
+import { headerNavCopy } from '@lib/header-nav.ts';
+import type { MenuItemLink } from '@lib/iwhwi-services/menu-service.ts';
+
+interface Props {
+  parent: MenuItemLink;
+  lang: string;
+  pathname: string;
+  search: string;
+}
+
+const { parent, lang, pathname, search } = Astro.props;
+const copy = headerNavCopy(lang);
+---
+
+<ul class="iw-header-nav-list m-0 list-none p-0">
+  {
+    parent.children.map((child) => {
+      const lateral = child.submenuStyle === 'lateral' && child.children.length > 0;
+      const boxId = `header-submenu-${child.id}`;
+      return (
+        <li class:list={['iw-header-nav-list-item', lateral && 'is-lateral']}>
+          {lateral ? (
+            <div class="iw-header-nav-lateral-row">
+              <HeaderNavAnchor
+                item={child}
+                pathname={pathname}
+                search={search}
+                class="iw-header-nav-lateral-link"
+              />
+              <button
+                type="button"
+                class="iw-header-nav-cascade-trigger"
+                aria-expanded="false"
+                aria-controls={boxId}
+                aria-label={`${child.label}, ${copy.submenu}`}
+                data-cascade-trigger
+              >
+                <MaterialSymbol name="chevron_right" size={16} class="iw-header-cascade-chevron" />
+              </button>
+            </div>
+          ) : (
+            <HeaderNavAnchor item={child} pathname={pathname} search={search} />
+          )}
+          {lateral ? (
+            <div id={boxId} class="iw-header-nav-lateral-box" hidden data-cascade-panel>
+              <Astro.self parent={child} lang={lang} pathname={pathname} search={search} />
+            </div>
+          ) : (
+            child.children.length > 0 && (
+              <Astro.self parent={child} lang={lang} pathname={pathname} search={search} />
+            )
+          )}
+        </li>
+      );
+    })
+  }
+</ul>

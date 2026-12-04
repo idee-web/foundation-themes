@@ -1,0 +1,26 @@
+---
+import MaterialSymbol from '../icons/MaterialSymbol.astro';
+import { isNavItemCurrent } from '@lib/header-nav.ts';
+import type { MenuItemLink } from '@lib/iwhwi-services/menu-service.ts';
+
+interface Props {
+  item: MenuItemLink;
+  pathname: string;
+  search: string;
+  class?: string;
+}
+
+const { item, pathname, search, class: className = '' } = Astro.props;
+const current = isNavItemCurrent(item, pathname, search);
+---
+
+<a
+  href={item.href}
+  class:list={['iw-header-nav-branch-link', className, current && 'is-current']}
+  aria-current={current ? 'page' : undefined}
+  target={item.openInNewTab ? '_blank' : undefined}
+  rel={item.openInNewTab ? 'noopener noreferrer' : undefined}
+>
+  {item.icon && <MaterialSymbol name={item.icon} size={16} class="mr-1.5" />}
+  {item.label}
+</a>

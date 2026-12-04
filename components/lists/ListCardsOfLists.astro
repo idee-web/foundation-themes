@@ -1,0 +1,139 @@
+---
+import type {
+  ListLayoutGrid,
+  ListLayoutMode,
+  ListLayoutStyle,
+  ListLayoutTheme,
+  ListRecord,
+} from '@lib/iwhwi-services/list-service.ts';
+import { listGridColumnCount } from '@lib/iwhwi-services/list-service.ts';
+import { listIndexCardsHtml } from '@lib/lists/list-card-html.ts';
+
+interface Props {
+  lang: string;
+  lists: ListRecord[];
+  emptyLabel: string;
+  headingLevel?: 2 | 3;
+  itemsGrid?: ListLayoutGrid | null;
+  theme?: ListLayoutTheme | null;
+  itemsStyle?: ListLayoutStyle | null;
+  showExcerpt?: boolean;
+  showReadMore?: boolean;
+  readLabel: string;
+  onDark?: boolean;
+  mode?: ListLayoutMode | null;
+  limit?: number | null;
+  layoutId?: string | null;
+  loadMoreLabel?: string;
+  cardFlow?: 'fixed' | 'auto';
+}
+
+const {
+  lang,
+  lists,
+  emptyLabel,
+  headingLevel = 2,
+  itemsGrid,
+  theme = 'light',
+  itemsStyle = '1',
+  showExcerpt = true,
+  showReadMore = true,
+  readLabel,
+  onDark = false,
+  mode = 'latest',
+  limit = null,
+  layoutId = null,
+  loadMoreLabel = '',
+  cardFlow = 'fixed',
+} = Astro.props;
+
+const cols = listGridColumnCount(itemsGrid);
+const pageLimit = limit != null && limit > 0 ? limit : lists.length;
+const initialLists = lists.slice(0, pageLimit);
+const remainingLists = mode === 'load_more' ? lists.slice(pageLimit) : [];
+const hasMore = remainingLists.length > 0;
+const gridId = layoutId ? `iw-list-grid-${layoutId}` : undefined;
+const cardOptions = {
+  lang,
+  showExcerpt,
+  showReadMore,
+  readLabel,
+  headingLevel,
+  lazy: true as const,
+};
+const cardsHtml = listIndexCardsHtml(initialLists, cardOptions);
+const remainingHtml = hasMore ? listIndexCardsHtml(remainingLists, cardOptions) : '';
+---
+
+{
+  lists.length === 0 ? (
+    <p class="iw-list-empty text-brand-ink-muted">{emptyLabel}</p>
+  ) : (
+    <ul
+      id={gridId}
+      class="iw-list-grid"
+      data-cols={String(cols)}
+      data-theme={theme ?? 'light'}
+      data-card-style={itemsStyle ?? '1'}
+      data-card-flow={cardFlow}
+      set:html={cardsHtml}
+    />
+  )
+}
+
+{
+  hasMore && gridId && (
+    <div class="iw-list-more">
+      <p class="sr-only" data-list-live aria-live="polite" aria-atomic="true"></p>
+      <template data-list-cards-more={gridId} set:html={remainingHtml} />
+      <button
+        type="button"
+        class={`iw-btn iw-btn--secondary${onDark ? ' iw-btn--on-dark' : ''}`}
+        data-list-load-more-lists
+        data-grid={gridId}
+        data-batch={String(pageLimit)}
+        aria-controls={gridId}
+      >
+        {loadMoreLabel}
+      </button>
+    </div>
+  )
+}
+
+{
+  hasMore && (
+    <script>
+      const buttons = document.querySelectorAll<HTMLButtonElement>('[data-list-load-more-lists]');
+      for (const button of buttons) {
+        if (button.dataset.bound === '1') continue;
+        button.dataset.bound = '1';
+        button.addEventListener('click', () => {
+          const gridId = button.dataset.grid ?? '';
+          const batch = Number(button.dataset.batch ?? '0');
+          const grid = gridId ? document.getElementById(gridId) : null;
+          const template = button.parentElement?.querySelector<HTMLTemplateElement>(
+            `[data-list-cards-more="${gridId}"]`,
+          );
+          const live = button.parentElement?.querySelector<HTMLElement>('[data-list-live]');
+          if (!grid || !template || Number.isNaN(batch) || batch < 1) return;
+
+          const before = grid.querySelectorAll('.iw-list-card__hit').length;
+          let moved = 0;
+          while (moved < batch && template.content.firstElementChild) {
+            grid.appendChild(template.content.firstElementChild);
+            moved += 1;
+          }
+          const hits = grid.querySelectorAll<HTMLAnchorElement>('.iw-list-card__hit');
+          hits[before]?.focus();
+          if (live) {
+            live.textContent = '';
+            live.textContent = button.textContent?.trim() ?? '';
+          }
+          if (!template.content.firstElementChild) {
+            button.remove();
+          }
+        });
+      }
+    </script>
+  )
+}

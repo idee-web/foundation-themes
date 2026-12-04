@@ -1,0 +1,155 @@
+---
+import type {
+  ListItemRecord,
+  ListLayoutGrid,
+  ListLayoutStyle,
+  ListLayoutTheme,
+} from '@lib/iwhwi-services/list-service.ts';
+import { listGridColumnCount } from '@lib/iwhwi-services/list-service.ts';
+import { listCardsHtml } from '@lib/lists/list-card-html.ts';
+
+interface Props {
+  lang: string;
+  listSlug: string;
+  items: ListItemRecord[];
+  itemsGrid?: ListLayoutGrid | null;
+  theme?: ListLayoutTheme | null;
+  itemsStyle?: ListLayoutStyle | null;
+  showExcerpt?: boolean;
+  showDate?: boolean;
+  showReadMore?: boolean;
+  readLabel: string;
+  headingLevel?: 2 | 3;
+  onDark?: boolean;
+  groupByList?: boolean;
+  continuedListId?: string | null;
+  loadMore?: {
+    layoutId: string;
+    offset: number;
+    label: string;
+  } | null;
+  cardFlow?: 'fixed' | 'auto';
+}
+
+const {
+  lang,
+  listSlug,
+  items,
+  itemsGrid,
+  theme = 'light',
+  itemsStyle = '1',
+  showExcerpt = true,
+  showDate = true,
+  showReadMore = true,
+  readLabel,
+  headingLevel = 2,
+  onDark = false,
+  groupByList = false,
+  continuedListId = null,
+  loadMore = null,
+  cardFlow = 'fixed',
+} = Astro.props;
+
+const cols = listGridColumnCount(itemsGrid);
+const gridId = loadMore ? `iw-list-grid-${loadMore.layoutId}` : undefined;
+const cardsHtml = listCardsHtml(items, {
+  lang,
+  listSlug,
+  showExcerpt,
+  showDate,
+  showReadMore,
+  readLabel,
+  headingLevel,
+  lazy: true,
+  groupByList,
+  continuedListId,
+});
+---
+
+{
+  items.length > 0 && (
+    <ul
+      id={gridId}
+      class="iw-list-grid"
+      data-cols={String(cols)}
+      data-theme={theme ?? 'light'}
+      data-card-style={itemsStyle ?? '1'}
+      data-card-flow={cardFlow}
+      set:html={cardsHtml}
+    />
+  )
+}
+
+{
+  loadMore && (
+    <div class="iw-list-more">
+      <p class="sr-only" data-list-live aria-live="polite" aria-atomic="true"></p>
+      <button
+        type="button"
+        class={`iw-btn iw-btn--secondary${onDark ? ' iw-btn--on-dark' : ''}`}
+        data-list-load-more
+        data-lang={lang}
+        data-layout={loadMore.layoutId}
+        data-offset={String(loadMore.offset)}
+        data-grid={gridId}
+        aria-controls={gridId}
+      >
+        {loadMore.label}
+      </button>
+    </div>
+  )
+}
+
+{
+  loadMore && (
+    <script>
+      const buttons = document.querySelectorAll<HTMLButtonElement>('[data-list-load-more]');
+      for (const button of buttons) {
+        if (button.dataset.bound === '1') continue;
+        button.dataset.bound = '1';
+        button.addEventListener('click', async () => {
+          const lang = button.dataset.lang ?? '';
+          const layout = button.dataset.layout ?? '';
+          const offset = Number(button.dataset.offset ?? '0');
+          const gridId = button.dataset.grid ?? '';
+          const grid = gridId ? document.getElementById(gridId) : null;
+          const live = button.parentElement?.querySelector<HTMLElement>('[data-list-live]');
+          if (!lang || !layout || !grid || Number.isNaN(offset)) return;
+
+          button.disabled = true;
+          button.setAttribute('aria-busy', 'true');
+          try {
+            const url = `/api/lists/items?lang=${encodeURIComponent(lang)}&layout=${encodeURIComponent(layout)}&offset=${offset}`;
+            const res = await fetch(url, { headers: { Accept: 'application/json' } });
+            if (!res.ok) throw new Error('load-more failed');
+            const data = (await res.json()) as { html?: string; hasMore?: boolean; nextOffset?: number };
+            const html = typeof data.html === 'string' ? data.html : '';
+            if (!html) {
+              button.remove();
+              return;
+            }
+            const before = grid.querySelectorAll('.iw-list-card__hit').length;
+            grid.insertAdjacentHTML('beforeend', html);
+            const hits = grid.querySelectorAll<HTMLAnchorElement>('.iw-list-card__hit');
+            const firstNew = hits[before] ?? hits[hits.length - 1];
+            firstNew?.focus();
+            if (live) {
+              live.textContent = '';
+              live.textContent = button.textContent?.trim() ?? '';
+            }
+            if (data.hasMore && typeof data.nextOffset === 'number') {
+              button.dataset.offset = String(data.nextOffset);
+              button.disabled = false;
+              button.removeAttribute('aria-busy');
+            } else {
+              button.remove();
+            }
+          } catch {
+            button.disabled = false;
+            button.removeAttribute('aria-busy');
+          }
+        });
+      }
+    </script>
+  )
+}

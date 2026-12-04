@@ -1,0 +1,54 @@
+---
+import type { ResolvedSection } from '@lib/foundation/section-types.ts';
+import { getSectionThemeClasses, SECTION_THEME_BORDER, SECTION_THEME_SHELL } from '@lib/foundation/section-theme.ts';
+import SectionThemeBackdrop from './SectionThemeBackdrop.astro';
+import { sanitizeAspectRatio, sanitizeEmbedUrl } from '@lib/embed-guard.ts';
+
+interface Props {
+  section: ResolvedSection;
+  lang: string;
+}
+
+const { section, lang } = Astro.props;
+const c = section.content;
+const t = getSectionThemeClasses(section.init.theme, 'light');
+const embedUrl = sanitizeEmbedUrl(c.embed_url);
+const title = c.title?.trim() || (lang === 'fr' ? 'Contenu integre' : 'Embedded content');
+const anchor = section.init.anchor_id?.trim();
+const aspectRatio = sanitizeAspectRatio(section.init.aspect_ratio);
+---
+
+<section
+  id={anchor || undefined}
+  class={`${SECTION_THEME_SHELL} ${SECTION_THEME_BORDER} px-6 py-20 sm:py-28 ${t.sectionBg}`}
+  data-visibility={section.init.visibility ?? 'always'}
+>
+  <SectionThemeBackdrop t={t} />
+
+  <div class="relative z-10 mx-auto max-w-4xl">
+    {c.eyebrow?.trim() && (
+      <p class={`text-xs font-semibold uppercase tracking-[0.28em] mb-4 ${t.eyebrow}`}>{c.eyebrow}</p>
+    )}
+    <h2 class={`text-3xl font-semibold tracking-tight sm:text-4xl ${t.heading}`}>{title}</h2>
+    {c.subtitle?.trim() && (
+      <p class={`mt-6 text-lg leading-relaxed ${t.body}`}>{c.subtitle}</p>
+    )}
+    {
+      embedUrl ? (
+        <div class="relative mt-8 overflow-hidden rounded-xl bg-black/10" style={`aspect-ratio: ${aspectRatio}`}>
+          <iframe
+            src={embedUrl}
+            title={title}
+            loading="lazy"
+            referrerpolicy="no-referrer-when-downgrade"
+            allowfullscreen
+            sandbox="allow-scripts allow-same-origin allow-presentation"
+            class="absolute inset-0 h-full w-full border-0"
+          />
+        </div>
+      ) : (
+        <p class={`mt-6 italic ${t.muted}`}>{lang === 'fr' ? "URL d'integration manquante." : 'Missing embed URL.'}</p>
+      )
+    }
+  </div>
+</section>

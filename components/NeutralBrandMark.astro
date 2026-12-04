@@ -1,0 +1,26 @@
+---
+// * Shield mark for the empty home. Same file as the header logo.
+interface Props {
+  lang: string;
+  label: string;
+  showLabel?: boolean;
+}
+
+const { lang, label, showLabel = false } = Astro.props;
+---
+
+<a
+  href={`/${lang}`}
+  class="iw-neutral-brand-mark shrink-0"
+  aria-label={label}
+  rel="home"
+>
+  <img
+    src="/images/logo.svg"
+    alt=""
+    width="48"
+    height="48"
+    class="iw-neutral-brand-mark__svg"
+  />
+  {showLabel && <span class="iw-neutral-brand-mark__label">{label}</span>}
+</a>

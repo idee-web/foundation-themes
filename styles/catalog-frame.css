@@ -1,0 +1,87 @@
+/* Catalog view frame: fluid card tracks and commerce rails. Zone widths come from site-frame.ts. */
+
+/* Fluid grid: the hero follows the content zone edge instead of the centred editorial column. */
+html[data-frame-fluid] .iw-list-hero__copy {
+  max-width: var(--iw-content-max, none);
+  text-align: start;
+}
+
+html[data-frame-fluid] .iw-list-hero__lead,
+html[data-frame-fluid] .iw-list-hero__desc {
+  margin-inline: 0;
+}
+
+/* Filter fields of a fluid list share one track. Facets keep the view's spec column count.
+   In the commerce distribution the filters live in the rail. */
+html[data-frame-fluid]:not([data-frame-layout="commerce"]) .iw-catalog-filters__grid {
+  --iw-frame-track: min(
+    100%,
+    max(
+      var(--iw-card-min, 240px),
+      calc((100% - (var(--iw-card-max-cols, 6) - 1) * var(--iw-gap, 24px)) / var(--iw-card-max-cols, 6))
+    )
+  );
+  grid-template-columns: repeat(auto-fill, minmax(var(--iw-frame-track), 1fr));
+  column-gap: var(--iw-gap, 24px);
+}
+
+html[data-frame-fluid] .iw-catalog-families__list {
+  column-gap: var(--iw-gap, 24px);
+  row-gap: var(--iw-gap, 24px);
+}
+
+/* The editor's column count wins, including in the commerce center.
+   A fluid minimum track was dropping 4 columns to 3 once the search rail took width. */
+@media (max-width: 767px) {
+  html[data-frame-fluid] .iw-catalog-families__list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 768px) {
+  html[data-frame-fluid] .iw-catalog-families__list {
+    grid-template-columns: repeat(min(2, var(--iw-catalog-family-grid-cols, 4)), minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  html[data-frame-fluid] .iw-catalog-families__list {
+    grid-template-columns: repeat(var(--iw-catalog-family-grid-cols, 4), minmax(0, 1fr));
+  }
+}
+
+html[data-frame-fluid]:not([data-frame-layout="commerce"]) .iw-catalog-filters__facets {
+  row-gap: var(--iw-gap, 24px);
+}
+
+/* Filter bar of a fluid list: fields span two tracks, the actions sit at the end. */
+html[data-frame-fluid]:not([data-frame-layout="commerce"]) .iw-catalog-filters__grid {
+  display: grid;
+  align-items: end;
+  row-gap: var(--iw-gap, 24px);
+}
+
+html[data-frame-fluid]:not([data-frame-layout="commerce"]) .iw-catalog-filters__grid .iw-field,
+html[data-frame-fluid]:not([data-frame-layout="commerce"]) .iw-catalog-filters__actions {
+  grid-column: span 2;
+}
+
+html[data-frame-fluid]:not([data-frame-layout="commerce"]) .iw-catalog-filters__actions {
+  justify-self: end;
+}
+
+/* Commerce rails: the search form fills the narrow left rail. */
+@media (min-width: 840px) {
+  .iw-commerce-fold::details-content {
+    content-visibility: visible;
+    display: block;
+  }
+}
+
+.iw-commerce__search .iw-catalog-filters__grid,
+.iw-commerce__search .iw-catalog-filters[data-columns] .iw-catalog-filters__facets,
+.iw-commerce__search .iw-catalog-filters[data-columns] .iw-catalog-advanced__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--iw-gap, 24px);
+}

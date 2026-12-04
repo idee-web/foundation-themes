@@ -1,0 +1,40 @@
+---
+import type { SectionThemeClasses } from '@lib/foundation/section-theme.ts';
+
+interface Props {
+  /** Resolved theme tokens from `getSectionThemeClasses()`. */
+  t: SectionThemeClasses;
+  /**
+   * On light theme, also render the subtle green dot grid (feature grid style).
+   * Default: cream + gold glow only (media text / prose / FAQ).
+   */
+  lightDotGrid?: boolean;
+}
+
+const { t, lightDotGrid = false } = Astro.props;
+---
+
+<div class="pointer-events-none absolute inset-0" aria-hidden="true">
+  {
+    t.isBrand ? (
+      <>
+        <div class="absolute inset-0 bg-gradient-to-br from-brand-green via-brand-green to-[#122a1d]" />
+        <div class="absolute -left-40 top-1/4 h-96 w-96 rounded-full bg-brand-gold/15 blur-[100px]" />
+        <div class="absolute -right-32 bottom-0 h-80 w-80 rounded-full bg-brand-gold/10 blur-[90px]" />
+        <div class="absolute inset-0 opacity-[0.14] [background-image:radial-gradient(circle_at_1px_1px,rgba(255,255,255,0.5)_1px,transparent_0)] [background-size:28px_28px]" />
+      </>
+    ) : t.isDark ? (
+      <div class="absolute inset-0 bg-brand-green" />
+    ) : (
+      <>
+        <div class="absolute inset-0 bg-brand-cream" />
+        <div class="absolute -right-36 top-24 h-[26rem] w-[26rem] rounded-full bg-brand-gold/10 blur-[100px]" />
+        {
+          lightDotGrid && (
+            <div class="absolute inset-0 opacity-[0.42] [background-image:radial-gradient(circle_at_1px_1px,rgba(29,70,48,0.07)_1px,transparent_0)] [background-size:26px_26px]" />
+          )
+        }
+      </>
+    )
+  }
+</div>

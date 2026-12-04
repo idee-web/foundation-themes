@@ -1,0 +1,206 @@
+/* Shared neutral white-to-gray palette for the empty home page and neutral demo packs. */
+
+:root {
+  --iw-neutral-white: #ffffff;
+  --iw-neutral-50: #fafafa;
+  --iw-neutral-100: #f4f4f5;
+  --iw-neutral-200: #e4e4e7;
+  --iw-neutral-300: #d4d4d8;
+  --iw-neutral-400: #a1a1aa;
+  --iw-neutral-500: #71717a;
+  --iw-neutral-700: #3f3f46;
+  --iw-neutral-900: #27272a;
+  --iw-neutral-hairline: #e4e4e7;
+  --iw-neutral-gradient-page: linear-gradient(180deg, #ffffff 0%, #f4f4f5 100%);
+  --iw-neutral-gradient-band: linear-gradient(180deg, #fafafa 0%, #e4e4e7 100%);
+  --iw-neutral-gradient-footer: linear-gradient(180deg, #3f3f46 0%, #27272a 100%);
+}
+
+html[data-neutral-demo] {
+  --color-brand-green: var(--iw-neutral-700);
+  --color-brand-green-light: var(--iw-neutral-500);
+  --color-brand-gold: var(--iw-neutral-500);
+  --color-brand-gold-hover: var(--iw-neutral-700);
+  --color-brand-gold-accessible: var(--iw-neutral-500);
+  --color-brand-gold-on-dark: var(--iw-neutral-500);
+  --color-brand-gold-highlight: var(--iw-neutral-200);
+  --color-brand-cream: var(--iw-neutral-50);
+  --color-brand-ink: var(--iw-neutral-700);
+  --color-brand-ink-muted: var(--iw-neutral-500);
+  --color-primary: var(--iw-neutral-700);
+  --color-primary-light: var(--iw-neutral-500);
+  --color-accent: var(--iw-neutral-500);
+  --color-accent-hover: var(--iw-neutral-700);
+  --color-bg: var(--iw-neutral-50);
+  --color-bg-dark: var(--iw-neutral-200);
+  --color-bg-hero: var(--iw-neutral-100);
+  --color-text: var(--iw-neutral-700);
+  --color-text-muted: var(--iw-neutral-500);
+  --color-border: var(--iw-neutral-hairline);
+  --iw-focus: var(--iw-neutral-700);
+  --iw-focus-soft: rgba(63, 63, 70, 0.2);
+  --iw-focus-contrast: var(--iw-neutral-white);
+  --iw-breadcrumb-bg: var(--iw-neutral-100);
+}
+
+html[data-neutral-demo] body {
+  background: var(--iw-neutral-gradient-page);
+  color: var(--iw-neutral-700);
+}
+
+html[data-neutral-demo] .iw-header {
+  background: var(--iw-neutral-gradient-band);
+  border-bottom: 1px solid var(--iw-neutral-hairline);
+  box-shadow: none;
+}
+
+html[data-neutral-demo='pack'] .iw-site-footer {
+  background: var(--iw-neutral-gradient-footer);
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--iw-neutral-100);
+}
+
+html[data-neutral-demo='pack'] .iw-site-footer a,
+html[data-neutral-demo='pack'] .iw-site-footer p,
+html[data-neutral-demo='pack'] .iw-site-footer address,
+html[data-neutral-demo='pack'] .iw-site-footer button {
+  color: var(--iw-neutral-100);
+}
+
+html[data-neutral-demo='pack'] .iw-site-footer a:hover,
+html[data-neutral-demo='pack'] .iw-site-footer button:hover {
+  color: var(--iw-neutral-white);
+}
+
+html[data-neutral-demo='pack'] .iw-site-footer svg {
+  color: inherit;
+}
+
+html[data-neutral-demo='pack'] .iw-site-footer__heading {
+  color: var(--iw-neutral-300);
+}
+
+html[data-neutral-demo='pack'] .iw-site-footer__legal,
+html[data-neutral-demo='pack'] .iw-site-footer__aside,
+html[data-neutral-demo='pack'] .iw-site-footer > .iw-zone + .iw-zone {
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+html[data-neutral-demo='pack'] .iw-btn--accent {
+  background-color: var(--iw-neutral-700);
+  border-color: var(--iw-neutral-700);
+  color: var(--iw-neutral-white);
+  box-shadow: 0 14px 28px -16px rgba(63, 63, 70, 0.45);
+}
+
+html[data-neutral-demo='pack'] .iw-btn--accent:hover,
+html[data-neutral-demo='pack'] .iw-btn--accent:active {
+  background-color: var(--iw-neutral-900);
+  border-color: var(--iw-neutral-900);
+  color: var(--iw-neutral-white);
+  box-shadow: 0 16px 32px -16px rgba(39, 39, 42, 0.55);
+}
+
+html[data-neutral-demo='pack'] section:has(.foundation-preview-cta-grid) {
+  background: var(--iw-neutral-gradient-band);
+  border-color: var(--iw-neutral-hairline);
+}
+
+html[data-neutral-demo='pack'] section:has(.foundation-preview-cta-grid) > .pointer-events-none {
+  display: none;
+}
+
+html[data-neutral-demo='pack'] .foundation-preview-cta-grid {
+  background: var(--iw-neutral-gradient-page);
+  border-color: var(--iw-neutral-hairline);
+  box-shadow: 0 18px 40px -28px rgba(63, 63, 70, 0.45);
+}
+
+html[data-neutral-demo='pack'] section[data-section-theme='light'],
+html[data-neutral-demo='pack'] .iw-section--light,
+html[data-neutral-demo='pack'] .iw-section--auto {
+  background: var(--iw-neutral-gradient-page);
+  border-color: var(--iw-neutral-hairline);
+}
+
+html[data-neutral-demo='pack'] section[data-section-theme='dark'],
+html[data-neutral-demo='pack'] section[data-section-theme='brand'],
+html[data-neutral-demo='pack'] .iw-section--dark,
+html[data-neutral-demo='pack'] .iw-section--brand {
+  background: var(--iw-neutral-gradient-band);
+  border-color: var(--iw-neutral-hairline);
+  color: var(--iw-neutral-700);
+}
+
+html[data-neutral-demo='pack'] section[data-section-theme] > .pointer-events-none.absolute.inset-0 {
+  display: none;
+}
+
+.iw-neutral-brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  border-radius: 0.5rem;
+}
+
+.iw-neutral-brand-mark__svg {
+  display: block;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: none;
+}
+
+.iw-neutral-brand-mark__label {
+  margin-left: 0.75rem;
+  color: var(--iw-neutral-700);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.iw-neutral-empty-main {
+  display: flex;
+  flex-direction: column;
+  min-height: clamp(26rem, 72vh, 48rem);
+}
+
+.iw-neutral-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: clamp(4rem, 12vh, 9rem) var(--iw-gutter, 1.5rem);
+  background: var(--iw-neutral-gradient-page);
+}
+
+.iw-neutral-empty__surface {
+  width: 100%;
+  max-width: min(56rem, var(--iw-content-max, 75rem));
+  padding: clamp(3.5rem, 9vh, 6.5rem) clamp(2rem, 6vw, 4.5rem);
+  border-radius: var(--iw-radius-panel, 1rem);
+  border: 1px solid var(--iw-neutral-hairline);
+  background: var(--iw-neutral-gradient-band);
+}
+
+.iw-neutral-empty__rule {
+  width: 100%;
+  max-width: 12rem;
+  height: 1px;
+  margin: 0 auto;
+  border: 0;
+  background: var(--iw-neutral-hairline);
+}
+
+.iw-site-footer--neutral {
+  padding: 0;
+  min-height: 4.5rem;
+  background: linear-gradient(180deg, #f4f4f5 0%, #d4d4d8 100%);
+  border-top: 1px solid var(--iw-neutral-hairline);
+  color: var(--iw-neutral-500);
+}
+
+.iw-neutral-footer-band {
+  min-height: 4.5rem;
+}
