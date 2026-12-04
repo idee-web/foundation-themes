@@ -1,0 +1,135 @@
+---
+import { catalogPageNumbers } from '@lib/catalog/catalog-pagination.ts';
+import type { CatalogPaginationAlign, CatalogPaginationMode } from '@lib/catalog/catalog-pagination.ts';
+
+interface Props {
+  idPrefix: string;
+  mode: CatalogPaginationMode;
+  align: CatalogPaginationAlign;
+  page: number;
+  pageCount: number;
+  hasMore: boolean;
+  nextHref: string;
+  prevHref: string;
+  pageHref: (page: number) => string;
+  moreLabel: string;
+  pageLabel: string;
+  prevLabel: string;
+  nextLabel: string;
+  loadOnScroll: boolean;
+}
+
+const {
+  idPrefix,
+  mode,
+  align,
+  page,
+  pageCount,
+  hasMore,
+  nextHref,
+  prevHref,
+  pageHref,
+  moreLabel,
+  pageLabel,
+  prevLabel,
+  nextLabel,
+  loadOnScroll,
+} = Astro.props;
+
+const showPages = mode === 'pages' && pageCount > 1;
+const showMore = mode === 'more' && hasMore;
+const numbers = showPages ? catalogPageNumbers(page, pageCount) : [];
+---
+
+{
+  (showPages || showMore) && (
+    <nav
+      class:list={['iw-catalog-pagination', `iw-catalog-pagination--${align}`]}
+      aria-label={pageLabel}
+    >
+      {
+        showPages && (
+          <ol class="iw-catalog-pagination__pages">
+            <li>
+              {
+                page > 1 ? (
+                  <a href={prevHref}>{prevLabel}</a>
+                ) : (
+                  <span aria-disabled="true">{prevLabel}</span>
+                )
+              }
+            </li>
+            {numbers.map((item) =>
+              item === 'ellipsis' ? (
+                <li>
+                  <span aria-hidden="true">...</span>
+                </li>
+              ) : (
+                <li>
+                  {
+                    item === page ? (
+                      <a href={pageHref(item)} aria-current="page">
+                        {item}
+                      </a>
+                    ) : (
+                      <a href={pageHref(item)} aria-label={`${pageLabel} ${item}`}>
+                        {item}
+                      </a>
+                    )
+                  }
+                </li>
+              ),
+            )}
+            <li>
+              {
+                page < pageCount ? (
+                  <a href={nextHref}>{nextLabel}</a>
+                ) : (
+                  <span aria-disabled="true">{nextLabel}</span>
+                )
+              }
+            </li>
+          </ol>
+        )
+      }
+      {
+        showMore && (
+          <a
+            id={`${idPrefix}-more`}
+            class="iw-btn iw-btn--secondary"
+            href={nextHref}
+            data-catalog-load-more={loadOnScroll ? 'scroll' : undefined}
+          >
+            {moreLabel}
+          </a>
+        )
+      }
+    </nav>
+  )
+}
+
+{
+  showMore && loadOnScroll && (
+    <script>
+      function bindCatalogLoadOnScroll() {
+        document.querySelectorAll('[data-catalog-load-more="scroll"]').forEach((node) => {
+          if (!(node instanceof HTMLAnchorElement)) return;
+          if (node.dataset.iwScrollBound === '1') return;
+          node.dataset.iwScrollBound = '1';
+          const observer = new IntersectionObserver(
+            (entries) => {
+              const hit = entries.some((entry) => entry.isIntersecting);
+              if (!hit) return;
+              observer.disconnect();
+              window.location.assign(node.href);
+            },
+            { rootMargin: '160px 0px' },
+          );
+          observer.observe(node);
+        });
+      }
+      bindCatalogLoadOnScroll();
+      document.addEventListener('astro:page-load', bindCatalogLoadOnScroll);
+    </script>
+  )
+}

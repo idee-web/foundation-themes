@@ -1,0 +1,61 @@
+---
+import MaterialSymbol from '../icons/MaterialSymbol.astro';
+import { catalogLayoutPublicHref, familyOverrideSlug } from '@lib/catalog/catalog-target.ts';
+import { getCatalogFamilies, getCatalogs, type CatalogLayoutRecord } from '@lib/iwhwi-services/catalog-service.ts';
+
+interface Props {
+  lang: string;
+  layouts: CatalogLayoutRecord[];
+  emptyLabel: string;
+}
+
+const { lang, layouts, emptyLabel } = Astro.props;
+const [catalogs, families] = await Promise.all([getCatalogs(lang), getCatalogFamilies(lang)]);
+const catalogById = new Map(catalogs.map((catalog) => [catalog.id, catalog]));
+---
+
+{
+  layouts.length === 0 ? (
+    <p class="iw-list-empty">{emptyLabel}</p>
+  ) : (
+    <ul class="iw-catalog-view-cards">
+      {
+        layouts.map((layout) => {
+          const catalog = layout.catalogId ? catalogById.get(layout.catalogId) : undefined;
+          const familySlug = familyOverrideSlug(layout, families);
+          const href = catalogLayoutPublicHref(
+            lang,
+            layout,
+            catalog,
+            familySlug ? { slug: familySlug } : null,
+          );
+          if (!href) return null;
+          const title = layout.title.trim();
+          const imageAlt = layout.imageAlt?.trim() ?? '';
+          return (
+            <li>
+              <a href={href} class="iw-catalog-view-card">
+                {
+                  (layout.imageUrl || layout.icon) && (
+                    <span class="iw-catalog-view-card__media">
+                      {
+                        layout.imageUrl ? (
+                          <img src={layout.imageUrl} alt={imageAlt} />
+                        ) : (
+                          <MaterialSymbol name={layout.icon} size={36} />
+                        )
+                      }
+                    </span>
+                  )
+                }
+                {layout.kicker && <span class="iw-catalog-view-card__kicker">{layout.kicker}</span>}
+                <span class="iw-catalog-view-card__title">{title}</span>
+                {layout.subtitle && <span class="iw-catalog-view-card__subtitle">{layout.subtitle}</span>}
+                {layout.description && <span class="iw-catalog-view-card__desc">{layout.description}</span>}
+              </a>
+            </li>
+          );
+        })}
+    </ul>
+  )
+}

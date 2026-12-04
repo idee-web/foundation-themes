@@ -1,0 +1,151 @@
+---
+import type { CatalogCountParts } from '@lib/catalog/catalog-count.ts';
+import { catalogCountText } from '@lib/catalog/catalog-count.ts';
+import type { CatalogListOrder } from '@lib/catalog/sort-items.ts';
+
+interface Props {
+  idPrefix: string;
+  count: CatalogCountParts;
+  formAction: string;
+  sortLabel: string;
+  sortOptions: Record<string, string>;
+  selectedOrder: string;
+  orders: CatalogListOrder[];
+  showSort: boolean;
+  hiddenFields: Record<string, string>;
+  sizeLabel?: string;
+  sizeChoices?: number[];
+  selectedSize?: number;
+}
+
+const {
+  idPrefix,
+  count,
+  formAction,
+  sortLabel,
+  sortOptions,
+  selectedOrder,
+  orders,
+  showSort,
+  hiddenFields,
+  sizeLabel = '',
+  sizeChoices = [],
+  selectedSize,
+} = Astro.props;
+
+const selectId = `${idPrefix}-order`;
+const sizeId = `${idPrefix}-size`;
+const hiddenEntries = Object.entries(hiddenFields).filter(([, value]) => value);
+const showSize = sizeChoices.length > 0;
+const countText = catalogCountText(count);
+const showToolbar = Boolean(countText) || showSort || showSize;
+---
+
+{
+  showToolbar && (
+    <div class="iw-catalog-toolbar">
+      {
+        countText ? (
+          <p class="iw-catalog-count" aria-live="polite">
+            {count.prefix ? <span class="iw-catalog-count__prefix">{count.prefix}</span> : null}
+            <span class="iw-catalog-count__figure">{count.figure}</span>
+            {count.noun ? <span class="iw-catalog-count__noun">{count.noun}</span> : null}
+          </p>
+        ) : (
+          <span />
+        )
+      }
+      {
+        (showSort || showSize) && (
+          <div class="iw-catalog-toolbar__actions">
+            {
+              showSize && (
+                <form
+                  class="iw-catalog-sort"
+                  method="get"
+                  action={formAction}
+                  data-submit-on-change="true"
+                >
+                  {hiddenEntries
+                    .filter(([name]) => name !== 'per_page')
+                    .map(([name, value]) => (
+                      <input type="hidden" name={name} value={value} />
+                    ))}
+                  <label class="iw-catalog-control" for={sizeId}>
+                    <span class="iw-catalog-control__label">{sizeLabel}</span>
+                    <select id={sizeId} class="iw-catalog-select" name="per_page">
+                      {sizeChoices.map((value) => (
+                        <option value={String(value)} selected={value === selectedSize}>
+                          {value}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </form>
+              )
+            }
+            {
+              showSort && (
+                <form
+                  class="iw-catalog-sort"
+                  method="get"
+                  action={formAction}
+                  data-submit-on-change="true"
+                >
+                  {hiddenEntries
+                    .filter(([name]) => name !== 'order')
+                    .map(([name, value]) => (
+                      <input type="hidden" name={name} value={value} />
+                    ))}
+                  <label class="iw-catalog-control" for={selectId}>
+                    <span class="iw-catalog-control__label">{sortLabel}</span>
+                    <select id={selectId} class="iw-catalog-select" name="order">
+                      {orders.map((value: CatalogListOrder) => (
+                        <option value={value} selected={value === selectedOrder}>
+                          {sortOptions[value] ?? value}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </form>
+              )
+            }
+          </div>
+        )
+      }
+    </div>
+  )
+}
+
+<script>
+  function catalogSortUrl(form: HTMLFormElement): string {
+    const data = new FormData(form);
+    const params = new URLSearchParams();
+    for (const [name, value] of data.entries()) {
+      const trimmed = String(value).trim();
+      if (trimmed) params.set(name, trimmed);
+    }
+    const path = form.getAttribute('action') || window.location.pathname;
+    const qs = params.toString();
+    return qs ? `${path}?${qs}` : path;
+  }
+
+  function bindCatalogSortAutoSubmit() {
+    document.querySelectorAll('form.iw-catalog-sort').forEach((node) => {
+      if (!(node instanceof HTMLFormElement)) return;
+      if (node.dataset.iwAutoSubmitBound === '1') return;
+      node.dataset.iwAutoSubmitBound = '1';
+      node.addEventListener('submit', (event) => {
+        event.preventDefault();
+        window.location.assign(catalogSortUrl(node));
+      });
+      node.addEventListener('change', () => {
+        if (node.getAttribute('data-submit-on-change') !== 'true') return;
+        window.location.assign(catalogSortUrl(node));
+      });
+    });
+  }
+
+  bindCatalogSortAutoSubmit();
+  document.addEventListener('astro:page-load', bindCatalogSortAutoSubmit);
+</script>

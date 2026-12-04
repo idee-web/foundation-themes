@@ -1,0 +1,118 @@
+---
+/**
+ * Information mark and definition popup for a filled spec key.
+ * Opens on click (touch has no hover) and on a real mouse pointer.
+ * Closes on a second click, an outside click, Escape, or after a few seconds.
+ */
+import MaterialSymbol from '../icons/MaterialSymbol.astro';
+
+interface Props {
+  text: string;
+  label: string;
+  helpAria: string;
+  /** Glyph size in CSS pixels. */
+  iconSize?: number;
+}
+
+const { text, label, helpAria, iconSize = 16 } = Astro.props;
+const helpText = text.trim();
+const aria = helpAria.replaceAll("{label}", label);
+const helpId = `catalog-spec-def-${Math.random().toString(36).slice(2, 9)}`;
+---
+
+{
+  helpText && (
+    <span class="iw-catalog-spec-def">
+      <button
+        type="button"
+        class="iw-catalog-spec-def__mark"
+        aria-expanded="false"
+        aria-controls={helpId}
+        aria-label={aria}
+      >
+        <MaterialSymbol name="info" size={iconSize} />
+      </button>
+      <p id={helpId} class="iw-catalog-spec-def__tip">
+        {helpText}
+      </p>
+    </span>
+  )
+}
+
+<script>
+  const OPEN_MS = 7000;
+  let closeTimer = 0;
+
+  function markOf(root: HTMLElement): HTMLButtonElement | null {
+    const mark = root.querySelector(".iw-catalog-spec-def__mark");
+    return mark instanceof HTMLButtonElement ? mark : null;
+  }
+
+  function setOpen(root: HTMLElement, open: boolean, pinned: boolean): void {
+    root.classList.toggle("is-open", open);
+    if (open && pinned) root.dataset.pinned = "true";
+    else delete root.dataset.pinned;
+    markOf(root)?.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+
+  function closeAll(except?: HTMLElement | null): void {
+    document.querySelectorAll<HTMLElement>(".iw-catalog-spec-def.is-open").forEach((root) => {
+      if (root !== except) setOpen(root, false, false);
+    });
+  }
+
+  function armAutoClose(): void {
+    window.clearTimeout(closeTimer);
+    closeTimer = window.setTimeout(() => closeAll(null), OPEN_MS);
+  }
+
+  function rootFrom(target: EventTarget | null): HTMLElement | null {
+    if (!(target instanceof Element)) return null;
+    const root = target.closest(".iw-catalog-spec-def");
+    return root instanceof HTMLElement ? root : null;
+  }
+
+  document.addEventListener("pointerover", (event) => {
+    if (event.pointerType !== "mouse") return;
+    const root = rootFrom(event.target);
+    if (!root) return;
+    const from = event.relatedTarget;
+    if (from instanceof Node && root.contains(from)) return;
+    setOpen(root, true, root.dataset.pinned === "true");
+  });
+
+  document.addEventListener("pointerout", (event) => {
+    if (event.pointerType !== "mouse") return;
+    const root = rootFrom(event.target);
+    if (!root || root.dataset.pinned === "true") return;
+    const to = event.relatedTarget;
+    if (to instanceof Node && root.contains(to)) return;
+    setOpen(root, false, false);
+  });
+
+  document.addEventListener("click", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const mark = target.closest(".iw-catalog-spec-def__mark");
+    if (mark) {
+      const root = rootFrom(mark);
+      if (!root) return;
+      const next = root.dataset.pinned !== "true";
+      closeAll(null);
+      setOpen(root, next, next);
+      if (next) armAutoClose();
+      else window.clearTimeout(closeTimer);
+      return;
+    }
+    if (!target.closest(".iw-catalog-spec-def__tip")) {
+      closeAll(null);
+      window.clearTimeout(closeTimer);
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    closeAll(null);
+    window.clearTimeout(closeTimer);
+  });
+</script>

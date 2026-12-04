@@ -1,0 +1,344 @@
+---
+import MaterialSymbol from '../icons/MaterialSymbol.astro';
+import CatalogCardsGrid from './CatalogCardsGrid.astro';
+import CatalogListToolbar from './CatalogListToolbar.astro';
+import CatalogPagination from './CatalogPagination.astro';
+import CatalogSearchForm from './CatalogSearchForm.astro';
+import TradeComposer from './TradeComposer.astro';
+import type { CatalogUi } from '@lib/catalog/catalog-ui.ts';
+import {
+  loadComposerPricingPlans,
+  type ComposerPricingPlanMap,
+} from '@lib/catalog/load-composer-pricing-plans.ts';
+import { defaultCatalogItemNames, formatCatalogResultCount } from '@lib/catalog/catalog-count.ts';
+import {
+  catalogFilterResetHref,
+  catalogListingHref,
+  resolveCatalogAdvancedChrome,
+  type CatalogLayoutViewModel,
+} from '@lib/catalog/catalog-layout-view.ts';
+import type { CatalogLayoutRecord } from '@lib/iwhwi-services/catalog-service.ts';
+import { getLocalizedPageHref } from '@lib/iwhwi-services/page-service.ts';
+import type { CatalogCardAction } from '@lib/shop/catalog-card-actions.ts';
+
+interface Props {
+  lang: string;
+  layout: CatalogLayoutRecord;
+  view: CatalogLayoutViewModel;
+  ui: CatalogUi;
+  formAction: string;
+  viewHref: string;
+  labelledBy: string;
+  headingLevel?: 1 | 2;
+  actionsById: Map<string, CatalogCardAction>;
+  showSearch?: boolean;
+  showSources?: boolean;
+  forceAdvancedOpen?: boolean;
+  /** Public catalog slug: family pills and forms use the tree, not `?family=`. */
+  treeCatalogSlug?: string | null;
+  /** Fluid card grid (full-bleed and commerce shells). */
+  cardFlow?: 'fixed' | 'auto';
+  /** Preloaded composer pricing plans (`section_pricing` rows with `plan_key`). */
+  composerPlans?: ComposerPricingPlanMap;
+}
+
+const {
+  lang,
+  layout,
+  view,
+  ui,
+  formAction,
+  viewHref,
+  labelledBy,
+  headingLevel = 2,
+  actionsById,
+  showSearch = true,
+  showSources = true,
+  forceAdvancedOpen = false,
+  treeCatalogSlug = '',
+  cardFlow = 'fixed',
+  composerPlans,
+} = Astro.props;
+
+const isComposer = view.listPresentation === 'composer';
+const [resolvedComposerPlans, composerCtaHref] = isComposer
+  ? await Promise.all([
+      composerPlans ??
+        loadComposerPricingPlans(lang, {
+          allowDraft: Astro.url.searchParams.get('preview') === 'true',
+        }),
+      getLocalizedPageHref(lang, ['agenda']),
+    ])
+  : [{}, null];
+
+const {
+  families,
+  selectedFamily,
+  visibleItems,
+  globalFacets,
+  specFilters,
+  q,
+  catalogSlug,
+  order,
+  orders,
+} = view;
+const familyId = selectedFamily?.id ?? '';
+const familyToken = selectedFamily?.slug || selectedFamily?.id || '';
+const normalizedPath = Astro.url.pathname.replace(/\/+$/, '') || '/';
+const isHomeComposerEmbed = normalizedPath === `/${lang}`;
+const hasInitialComposerQuery = Boolean(
+  q.trim() || selectedFamily || Object.keys(specFilters).length > 0,
+);
+const composerInitiallyExpanded = !isHomeComposerEmbed || hasInitialComposerQuery;
+const treeSlug = treeCatalogSlug?.trim() ?? '';
+const persistPerPage = view.persistPerPage ? view.perPage : undefined;
+const preview = Astro.url.searchParams.get('preview') === 'true';
+const previewToken = Astro.url.searchParams.get('token') || '';
+const withPreview = (href: string) => {
+  if (!preview) return href;
+  const url = new URL(href, Astro.url.origin);
+  url.searchParams.set('preview', 'true');
+  if (previewToken) url.searchParams.set('token', previewToken);
+  return `${url.pathname}${url.search}`;
+};
+const listingOf = (
+  family?: { slug?: string; id?: string } | null,
+  extra: { page?: number } = {},
+) =>
+  withPreview(catalogListingHref(viewHref, {
+    lang,
+    treeCatalogSlug: treeSlug || undefined,
+    catalogId: treeSlug ? undefined : catalogSlug,
+    familySlug: family?.slug || family?.id || undefined,
+    order,
+    q,
+    specFilters,
+    perPage: persistPerPage,
+    page: extra.page,
+  }));
+const catalogBaseHref = listingOf(null);
+const toolbarHidden = (family?: string): Record<string, string> => {
+  const fields: Record<string, string> = {};
+  if (q) fields.q = q;
+  if (!treeSlug && catalogSlug) fields.catalog = catalogSlug;
+  if (!treeSlug && family) fields.family = family;
+  if (order) fields.order = order;
+  if (persistPerPage) fields.per_page = String(persistPerPage);
+  for (const [key, value] of Object.entries(specFilters)) {
+    if (value) fields[`spec_${key}`] = value;
+  }
+  return fields;
+};
+const hasActiveFilters = Boolean(selectedFamily || Object.keys(specFilters).length);
+const globalChrome = resolveCatalogAdvancedChrome(layout.advancedPresentation, {
+  hasActiveFilters,
+  forceOpen: forceAdvancedOpen,
+  fallback: isComposer ? 'inline' : 'compact',
+});
+const itemNames = defaultCatalogItemNames(lang);
+const singular = layout.itemSingular?.trim() || itemNames.singular;
+const plural = layout.itemPlural?.trim() || itemNames.plural;
+const countParts = !view.showCount
+  ? { prefix: '', figure: '', noun: '' }
+  : formatCatalogResultCount({
+      total: view.total,
+      from: view.from,
+      to: view.to,
+      paginationMode: view.paginationMode,
+      ofWord: ui.paginationOf,
+      showPrefix: (layout.resultPrefix ?? '').trim().length > 0,
+      prefix: layout.resultPrefix ?? '',
+      showNoun: layout.showItemName !== false,
+      singular,
+      plural,
+    });
+const searchPlaceholder = layout.searchPlaceholder || ui.searchPlaceholder;
+const searchSubmit = layout.searchSubmitLabel || ui.submit;
+const searchReset = layout.searchResetLabel || ui.reset;
+const moreLabel = layout.paginationMoreLabel || ui.paginationMore;
+const pageLabel = layout.paginationPageLabel || ui.paginationPage;
+const sizeLabel = layout.paginationSizeLabel || ui.paginationSize;
+const sortLabel = layout.sortLabel || ui.sortLabel;
+const showFamilyCards = layout.showCard && showSources;
+const showSearchBar = layout.showSearch && showSearch;
+const showItemList = layout.showSources && showSources;
+const showPager = view.paginationMode === 'pages' || view.paginationMode === 'more';
+const showTopPager = showPager && (view.paginationPlace === 'top' || view.paginationPlace === 'both');
+const showBottomPager = showPager && (view.paginationPlace === 'bottom' || view.paginationPlace === 'both');
+const pagerProps = {
+  idPrefix: `catalog-page-${layout.id}`,
+  mode: view.paginationMode,
+  align: view.paginationAlign,
+  page: view.page,
+  pageCount: view.pageCount,
+  hasMore: view.hasMore,
+  nextHref: listingOf(selectedFamily, { page: view.nextPage ?? view.page + 1 }),
+  prevHref: listingOf(selectedFamily, { page: Math.max(1, view.page - 1) }),
+  pageHref: (page: number) => listingOf(selectedFamily, { page }),
+  moreLabel,
+  pageLabel,
+  prevLabel: ui.paginationPrev,
+  nextLabel: ui.paginationNext,
+  loadOnScroll: view.loadOnScroll,
+};
+const showSizeChoices =
+  (view.paginationMode === 'more' || view.paginationMode === 'pages') && view.pageSizeChoices.length > 0;
+---
+
+{
+  showFamilyCards && families.length > 0 && (
+    <nav class="iw-catalog-families" aria-label={ui.familyLabel}>
+      <ul class="iw-catalog-families__list" style={`--iw-catalog-family-grid-cols: ${view.cardColumns}`}>
+        {families.map((family) => {
+          const href = familyId === family.id ? catalogBaseHref : listingOf(family);
+          const current = familyId === family.id;
+          const description = family.description?.trim() ?? '';
+          return (
+            <li>
+              <a
+                href={href}
+                class:list={['iw-catalog-family', 'iw-catalog-family--rich', current && 'is-current']}
+                aria-current={current ? 'true' : undefined}
+              >
+                {
+                  (family.imageUrl || family.icon) && (
+                    <span class="iw-catalog-family__media">
+                      {family.imageUrl ? (
+                        <img src={family.imageUrl} alt={family.imageAlt?.trim() ?? ''} />
+                      ) : (
+                        <MaterialSymbol name={family.icon} size={36} />
+                      )}
+                    </span>
+                  )
+                }
+                <span class="iw-catalog-family__title">{family.title}</span>
+                {description && <span class="iw-catalog-family__excerpt">{description}</span>}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  )
+}
+
+{
+  isComposer && showItemList ? (
+    <section class="iw-catalog-section iw-catalog-section--composer" aria-labelledby={labelledBy}>
+      <TradeComposer
+        idPrefix={`composer-${layout.id}`}
+        allItems={view.allScopedItems}
+        initialItems={visibleItems}
+        families={families}
+        plans={resolvedComposerPlans}
+        ui={ui}
+        singular={singular}
+        plural={plural}
+        showCount={view.showCount}
+        showNoun={layout.showItemName !== false}
+        resultPrefix={layout.resultPrefix ?? ''}
+        titleLevel={headingLevel === 1 ? 2 : 3}
+        ctaHref={composerCtaHref || `/${lang}/agenda`}
+        showSearch={showSearchBar}
+        formAction={formAction}
+        labelledBy={labelledBy}
+        q={q}
+        selectedFamily={familyToken}
+        searchPlaceholder={searchPlaceholder}
+        initiallyExpanded={composerInitiallyExpanded}
+      />
+    </section>
+  ) : (
+    <>
+      {
+        showSearchBar && (
+          <CatalogSearchForm
+            idPrefix={`catalog-${layout.id}`}
+            action={formAction}
+            labelledBy={labelledBy}
+            legend={ui.filterLegend}
+            q={q}
+            searchLabel={ui.searchLabel}
+            searchPlaceholder={searchPlaceholder}
+            familyLabel={ui.familyLabel}
+            familyAll={ui.familyAll}
+            submit={searchSubmit}
+            reset={searchReset}
+            hiddenCatalog={treeSlug ? undefined : catalogSlug || undefined}
+            hiddenOrder={order}
+            hiddenPerPage={persistPerPage}
+            resetHref={catalogFilterResetHref(formAction, {
+              tree: Boolean(treeSlug),
+              catalogId: catalogSlug || undefined,
+              familySlug: familyToken || undefined,
+              order,
+              perPage: persistPerPage,
+            })}
+            facetAll={ui.facetAll}
+            specDefinitionAria={ui.specDefinition}
+            advancedLabel={ui.advanced}
+            allowFamilySelect={true}
+            hiddenFamily={treeSlug ? undefined : selectedFamily?.id}
+            familyOption="slug"
+            families={families}
+            selectedFamily={treeSlug ? familyToken : familyId}
+            facets={globalFacets}
+            specFilters={specFilters}
+            wrapAdvanced={globalChrome.wrapAdvanced}
+            advancedOpen={globalChrome.advancedOpen}
+            specColumns={view.specColumns}
+            autoSubmitHint={ui.autoSubmit}
+            searchParts={view.searchParts}
+          />
+        )
+      }
+
+      {
+        showItemList && (
+          <section class="iw-catalog-section" aria-labelledby={labelledBy}>
+            {
+              selectedFamily && (
+                <p class="iw-catalog-section__back">
+                  <a href={catalogBaseHref}>{ui.viewAll}</a>
+                </p>
+              )
+            }
+            <CatalogListToolbar
+              idPrefix={`catalog-order-${layout.id}`}
+              count={countParts}
+              formAction={formAction}
+              sortLabel={sortLabel}
+              sortOptions={ui.sortOptions}
+              selectedOrder={order}
+              orders={orders}
+              showSort={view.showSort}
+              hiddenFields={toolbarHidden(familyId)}
+              sizeLabel={sizeLabel}
+              sizeChoices={showSizeChoices ? view.pageSizeChoices : []}
+              selectedSize={view.perPage}
+            />
+            {showTopPager && <CatalogPagination {...pagerProps} idPrefix={`${pagerProps.idPrefix}-top`} />}
+            {
+              visibleItems.length === 0 ? (
+                <p class="iw-list-empty">{ui.empty}</p>
+              ) : (
+                <CatalogCardsGrid
+                  lang={lang}
+                  items={visibleItems}
+                  actionsById={actionsById}
+                  referenceLabel={ui.reference}
+                  openLabel={ui.open}
+                  titleLevel={headingLevel === 1 ? 2 : 3}
+                  columns={view.listColumns}
+                  cardStyle={view.listCardStyle}
+                  cardFlow={cardFlow}
+                />
+              )
+            }
+            {showBottomPager && <CatalogPagination {...pagerProps} idPrefix={`${pagerProps.idPrefix}-bottom`} />}
+          </section>
+        )
+      }
+    </>
+  )
+}

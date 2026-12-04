@@ -1,0 +1,310 @@
+---
+import '@components/forms/form-fields.css';
+import CatalogLayoutView from './CatalogLayoutView.astro';
+import CatalogsIndex from './CatalogsIndex.astro';
+import CatalogViewCards from './CatalogViewCards.astro';
+import SectionThemeBackdrop from '../sections/SectionThemeBackdrop.astro';
+import { getSectionThemeClasses, SECTION_THEME_BORDER, SECTION_THEME_SHELL } from '@lib/foundation/section-theme.ts';
+import type { CatalogSectionViewSlot, ResolvedCatalogSection } from '@lib/foundation/section-types.ts';
+import {
+  familyOverrideSlug,
+  isCatalogsIndexLayout,
+  isFamilyOverrideLayout,
+  isGroupedFamilyLayout,
+  isWholeCatalogLayout,
+} from '@lib/catalog/catalog-target.ts';
+import { getCatalogUi } from '@lib/catalog/catalog-ui.ts';
+import {
+  loadComposerPricingPlans,
+  type ComposerPricingPlanMap,
+} from '@lib/catalog/load-composer-pricing-plans.ts';
+import { buildCatalogCardActions, type CatalogCardAction } from '@lib/shop/catalog-card-actions.ts';
+import {
+  buildCatalogLayoutView,
+  catalogSlotFormHref,
+  isCatalogGalleryBar,
+  isCatalogLiveHubBar,
+  parseCatalogSearchQuery,
+} from '@lib/catalog/catalog-layout-view.ts';
+import type { CatalogLayoutViewModel } from '@lib/catalog/catalog-layout-view.ts';
+import {
+  getCatalogFamilies,
+  getCatalogItems,
+  getCatalogs,
+  type CatalogRecord,
+} from '@lib/iwhwi-services/catalog-service.ts';
+import { isTrustedDirectusPreviewRequest } from '@lib/directus-preview-request.ts';
+import { memoizeProdSsr } from '@lib/prod-ssr-memo.ts';
+
+interface Props {
+  section: ResolvedCatalogSection;
+  lang: string;
+  /** Preloaded plans from `section_pricing` on the same page (avoids extra SSR requests). */
+  composerPlans?: ComposerPricingPlanMap;
+}
+
+interface CatalogSectionListing {
+  slot: CatalogSectionViewSlot;
+  view: CatalogLayoutViewModel;
+  actionsById: Map<string, CatalogCardAction>;
+  catalogSlug?: string | null;
+  treeCatalogSlug?: string | null;
+  familySlug?: string | null;
+}
+
+const { section, lang, composerPlans: preloadedComposerPlans } = Astro.props;
+const isLivePreview = isTrustedDirectusPreviewRequest(Astro.url);
+const loadOptions = isLivePreview ? { allowDraft: true as const } : undefined;
+const formAction = Astro.url.pathname;
+const slots = section.views;
+const cardLayouts = slots.filter((slot) => slot.showCard).map((slot) => slot.layout);
+const listingSlots = slots.filter((slot) => slot.showSearch || slot.showSources);
+const catalogsIndex = slots.length === 0 && isCatalogsIndexLayout(section.layout);
+const fallbackListing = slots.length === 0 && !catalogsIndex;
+
+const ui = await getCatalogUi(lang);
+const listings: CatalogSectionListing[] = [];
+const catalogById = new Map<string, CatalogRecord>();
+const REQUIRED_COMPOSER_KEYS = ['vitrine', 'catalogue', 'boutique', 'agenda', 'visio', 'compte'] as const;
+
+let composerPlans: ComposerPricingPlanMap | undefined =
+  preloadedComposerPlans && Object.keys(preloadedComposerPlans).length > 0
+    ? preloadedComposerPlans
+    : undefined;
+
+if (listingSlots.length > 0 || fallbackListing) {
+  const query = parseCatalogSearchQuery(Astro.url.searchParams);
+  const { families, allItems, catalogs } = await memoizeProdSsr(
+    `catalog-embed:${lang}`,
+    async () => {
+      const [fam, items, cats] = await Promise.all([
+        getCatalogFamilies(lang, loadOptions),
+        getCatalogItems(lang, { allowDraft: isLivePreview }),
+        getCatalogs(lang, loadOptions),
+      ]);
+      return { families: fam, allItems: items, catalogs: cats };
+    },
+    { bypass: isLivePreview },
+  );
+  for (const catalog of catalogs) catalogById.set(catalog.id, catalog);
+  const toBuild: CatalogSectionViewSlot[] = fallbackListing
+    ? [
+        {
+          layout: section.layout,
+          showCard: false,
+          showSearch: true,
+          showSources: true,
+        },
+      ]
+    : listingSlots;
+
+  for (const slot of toBuild) {
+    const view = buildCatalogLayoutView(slot.layout, families, allItems, query, lang);
+    if (view.invalidFamily) continue;
+
+    if (view.listPresentation === 'composer') {
+      const hasAllComposerKeys =
+        composerPlans !== undefined &&
+        REQUIRED_COMPOSER_KEYS.every((key) => Boolean(composerPlans?.[key]));
+      if (!hasAllComposerKeys) {
+        const fetchedPlans = await loadComposerPricingPlans(lang, loadOptions);
+        composerPlans = composerPlans ? { ...fetchedPlans, ...composerPlans } : fetchedPlans;
+      }
+    }
+    const actionsById =
+      view.listPresentation === 'composer'
+        ? new Map<string, CatalogCardAction>()
+        : await buildCatalogCardActions(
+            lang,
+            view.sectionRows.flatMap((row) => row.items),
+            ui.quote,
+          );
+    const catalog = slot.layout.catalogId ? catalogById.get(slot.layout.catalogId) : undefined;
+    const usesTree =
+      Boolean(catalog?.slug) &&
+      (isWholeCatalogLayout(slot.layout) ||
+        isFamilyOverrideLayout(slot.layout) ||
+        isGroupedFamilyLayout(slot.layout));
+    listings.push({
+      slot,
+      view,
+      actionsById,
+      catalogSlug: slot.layout.catalogId ?? null,
+      treeCatalogSlug: usesTree ? catalog?.slug ?? null : null,
+      familySlug: familyOverrideSlug(slot.layout, families),
+    });
+  }
+
+  if (fallbackListing && listings.length === 0 && query.familySlug) {
+    return Astro.redirect(formAction, 302);
+  }
+}
+
+const t = getSectionThemeClasses(section.init.theme, 'light');
+const anchor = section.init.anchor_id?.trim() || undefined;
+const title = section.content.title?.trim() || '';
+const subtitle = section.content.subtitle?.trim() || '';
+const headingId = `catalog-section-${section.init.id}`;
+const fallbackHeading =
+  cardLayouts[0]?.title?.trim() || listings[0]?.slot.layout.title?.trim() || section.layout.title?.trim() || ui.title;
+const barOnly =
+  cardLayouts.length === 0 &&
+  listings.length > 0 &&
+  listings.every(({ slot }) => isCatalogGalleryBar(slot));
+const isComposerEmbed = listings.some(({ view }) => view.listPresentation === 'composer');
+const kicker =
+  listings[0]?.slot.layout.kicker?.trim() ||
+  section.layout.kicker?.trim() ||
+  '';
+const embedPad = barOnly ? 'py-10 sm:py-14' : 'py-20 sm:py-24';
+---
+
+<section
+  id={anchor}
+  class:list={[
+    'iw-catalog-embed',
+    isComposerEmbed && 'iw-catalog-embed--composer',
+    SECTION_THEME_SHELL,
+    SECTION_THEME_BORDER,
+    embedPad,
+    t.isColoredBg ? 'bg-brand-green text-white' : '',
+  ]}
+  data-visibility={section.init.visibility ?? 'always'}
+  data-section-theme={t.theme}
+  data-catalog-mode={barOnly ? 'bar' : undefined}
+>
+  <SectionThemeBackdrop t={t} lightDotGrid={t.isLight} />
+  <div class="relative z-10 px-5 sm:px-8 lg:px-10">
+    <div class:list={['iw-catalog-embed__shell mx-auto max-w-6xl', barOnly && 'iw-catalog-bar-stack']}>
+      {
+        (title || subtitle) && (
+          <header class:list={['iw-catalog-embed__header', barOnly ? 'mb-6' : 'mb-10']}>
+            {kicker && (
+              <p class="iw-catalog-embed__eyebrow">
+                <span class="iw-catalog-embed__eyebrow-dot" aria-hidden="true"></span>
+                <span>{kicker}</span>
+              </p>
+            )}
+            {title && (
+              <h2 id={headingId} class={`iw-catalog-embed__heading ${t.heading}`}>
+                {title}
+              </h2>
+            )}
+            {subtitle && (
+              <p class={`iw-catalog-embed__subtitle ${t.isColoredBg ? 'text-white/88' : 'text-brand-ink/[0.84]'}`}>
+                {subtitle}
+              </p>
+            )}
+          </header>
+        )
+      }
+      {!title && <h2 id={headingId} class="iw-sr-only">{fallbackHeading}</h2>}
+
+      {
+        catalogsIndex ? (
+          <CatalogsIndex lang={lang} emptyLabel={ui.empty} loadOptions={loadOptions} />
+        ) : (
+          <>
+            {cardLayouts.length > 0 && (
+              <CatalogViewCards lang={lang} layouts={cardLayouts} emptyLabel={ui.empty} />
+            )}
+            {
+              listings.map(({ slot, view, actionsById, catalogSlug, treeCatalogSlug, familySlug }) => {
+                const catalog = slot.layout.catalogId
+                  ? catalogById.get(slot.layout.catalogId)
+                  : undefined;
+                const slotHref = catalogSlotFormHref(lang, formAction, {
+                  ...slot,
+                  catalogSlug,
+                  catalogPublicSlug: catalog?.slug,
+                  catalogPurpose: catalog?.purpose,
+                  familySlug,
+                });
+                return (
+                  <CatalogLayoutView
+                    lang={lang}
+                    layout={slot.layout}
+                    view={view}
+                    ui={ui}
+                    formAction={slotHref}
+                    viewHref={slotHref}
+                    labelledBy={headingId}
+                    actionsById={actionsById}
+                    showSearch={slot.showSearch}
+                    showSources={slot.showSources}
+                    forceAdvancedOpen={isCatalogLiveHubBar(slot)}
+                    treeCatalogSlug={treeCatalogSlug}
+                    composerPlans={composerPlans}
+                  />
+                );
+              })
+            }
+          </>
+        )
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  @media (min-width: 1024px) {
+    :global(body:not(:has(.foundation-preview-page))) .iw-catalog-embed--composer .iw-catalog-embed__shell {
+      max-width: 79rem;
+    }
+  }
+
+  .iw-catalog-embed--composer[data-section-theme='light'] {
+    background: linear-gradient(180deg, #f3f3f8 0%, #f8f8fa 100%);
+  }
+
+  .iw-catalog-embed__header {
+    max-width: 44rem;
+  }
+
+  .iw-catalog-embed__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: fit-content;
+    margin: 0 0 0.9rem;
+    padding: 0.35rem 0.85rem;
+    border-radius: 999px;
+    border: 1px solid rgba(193, 59, 46, 0.25);
+    background: rgba(193, 59, 46, 0.07);
+    color: var(--color-brand-gold-accessible, #c13b2e);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .iw-catalog-embed__eyebrow-dot {
+    width: 0.42rem;
+    height: 0.42rem;
+    border-radius: 999px;
+    background: var(--color-brand-gold, #c13b2e);
+    flex-shrink: 0;
+  }
+
+  .iw-catalog-embed[data-section-theme='dark'] .iw-catalog-embed__eyebrow,
+  .iw-catalog-embed[data-section-theme='brand'] .iw-catalog-embed__eyebrow {
+    border-color: rgba(255, 122, 92, 0.4);
+    background: rgba(193, 59, 46, 0.2);
+    color: #ffb4a4;
+  }
+
+  .iw-catalog-embed__heading {
+    margin: 0;
+    font-size: clamp(1.85rem, 3vw, 2.55rem);
+    font-weight: 600;
+    line-height: 1.14;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+
+  .iw-catalog-embed__subtitle {
+    margin: 0.95rem 0 0;
+    font-size: clamp(1rem, 1.1vw, 1.1rem);
+    line-height: 1.6;
+  }
+</style>

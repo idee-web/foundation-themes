@@ -1,0 +1,342 @@
+---
+import type {
+  CatalogFacet,
+  CatalogFamilyRecord,
+  CatalogSearchPart,
+  CatalogSpecColumns,
+} from '@lib/iwhwi-services/catalog-service.ts';
+import { CATALOG_SEARCH_PART_VALUES } from '@lib/iwhwi-services/catalog-service.ts';
+import CatalogSpecDefinition from './CatalogSpecDefinition.astro';
+import ProductName from '../offers/ProductName.astro';
+import { isProductName, isProductPlanKey } from '@lib/offers/product-name.ts';
+
+interface Props {
+  idPrefix: string;
+  action: string;
+  labelledBy: string;
+  legend: string;
+  q: string;
+  searchLabel: string;
+  searchPlaceholder: string;
+  familyLabel: string;
+  familyAll: string;
+  submit: string;
+  reset: string;
+  resetHref: string;
+  facetAll: string;
+  specDefinitionAria: string;
+  advancedLabel: string;
+  allowFamilySelect: boolean;
+  hiddenFamily?: string;
+  families?: CatalogFamilyRecord[];
+  selectedFamily: string;
+  facets: CatalogFacet[];
+  specFilters: Record<string, string>;
+  wrapAdvanced: boolean;
+  advancedOpen: boolean;
+  specColumns?: CatalogSpecColumns;
+  searchParts?: CatalogSearchPart[];
+  autoSubmitHint?: string;
+  hiddenCatalog?: string;
+  hiddenOrder?: string;
+  hiddenPerPage?: number;
+  /** Family `<option>` value. Tree listings use the public slug. */
+  familyOption?: 'id' | 'slug';
+  /** Disables GET navigation so a section script can filter in-place without reloading the document. */
+  clientFilter?: boolean;
+}
+
+const {
+  idPrefix,
+  action,
+  labelledBy,
+  legend,
+  q,
+  searchLabel,
+  searchPlaceholder,
+  familyLabel,
+  familyAll,
+  submit,
+  reset,
+  resetHref,
+  facetAll,
+  specDefinitionAria,
+  advancedLabel,
+  allowFamilySelect,
+  hiddenFamily,
+  families = [],
+  selectedFamily,
+  facets,
+  specFilters,
+  wrapAdvanced,
+  advancedOpen,
+  specColumns = '3',
+  searchParts = [...CATALOG_SEARCH_PART_VALUES],
+  autoSubmitHint = '',
+  hiddenCatalog,
+  hiddenOrder,
+  hiddenPerPage,
+  familyOption = 'id',
+  clientFilter = false,
+} = Astro.props;
+
+const parts = new Set(searchParts);
+const showKeywords = parts.has('keywords');
+const showFamily = parts.has('family') && allowFamilySelect;
+const keepHiddenFamily = Boolean(hiddenFamily) && !showFamily;
+const showAdvanced = parts.has('advanced') && facets.length > 0;
+const showFilter = parts.has('filter');
+const showReset = parts.has('reset');
+const showToolbar = showKeywords || showFamily || showFilter || showReset;
+const searchId = `${idPrefix}-search`;
+const familyId = `${idPrefix}-family`;
+const visible = showToolbar || showAdvanced;
+---
+
+{
+  visible && (
+    <form
+      class="iw-catalog-filters"
+      data-columns={specColumns}
+      data-client-filter={clientFilter ? 'true' : undefined}
+      data-submit-on-change={!clientFilter && !showFilter ? 'true' : undefined}
+      method="get"
+      action={action}
+      role="search"
+      aria-labelledby={labelledBy}
+      aria-describedby={!showFilter && autoSubmitHint ? `${idPrefix}-auto-submit` : undefined}
+    >
+      <fieldset>
+        <legend class="iw-sr-only">{legend}</legend>
+        {hiddenCatalog ? <input type="hidden" name="catalog" value={hiddenCatalog} /> : null}
+        {hiddenOrder ? <input type="hidden" name="order" value={hiddenOrder} /> : null}
+        {hiddenPerPage ? <input type="hidden" name="per_page" value={String(hiddenPerPage)} /> : null}
+        {
+          !showFilter && autoSubmitHint && (
+            <p class="iw-sr-only" id={`${idPrefix}-auto-submit`}>
+              {autoSubmitHint}
+            </p>
+          )
+        }
+        {
+          showToolbar && (
+            <div class="iw-catalog-filters__grid">
+              {
+                showKeywords && (
+                  <div class="iw-field">
+                    <label for={searchId}>{searchLabel}</label>
+                    <input
+                      id={searchId}
+                      class="iw-input"
+                      type="search"
+                      name="q"
+                      value={q}
+                      placeholder={searchPlaceholder}
+                      autocomplete="off"
+                    />
+                  </div>
+                )
+              }
+              {
+                showFamily ? (
+                  <div class="iw-field">
+                    <label for={familyId}>{familyLabel}</label>
+                    <select id={familyId} class="iw-input" name="family">
+                      <option value="">{familyAll}</option>
+                      {families.map((family) => {
+                        const value = familyOption === 'slug' ? family.slug || family.id : family.id;
+                        const current =
+                          family.id === selectedFamily || family.slug === selectedFamily;
+                        return (
+                          <option value={value} selected={current}>
+                            {family.title}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+                ) : keepHiddenFamily ? (
+                  <input type="hidden" name="family" value={hiddenFamily} />
+                ) : null
+              }
+              {
+                (showFilter || showReset) && (
+                  <div class="iw-catalog-filters__actions">
+                    {showFilter && (
+                      <button type="submit" class="iw-btn iw-btn--primary">
+                        {submit}
+                      </button>
+                    )}
+                    {showReset &&
+                      (clientFilter ? (
+                        <button type="reset" class="iw-btn iw-btn--secondary" data-composer-reset>
+                          {reset}
+                        </button>
+                      ) : (
+                        <a class="iw-btn iw-btn--secondary" href={resetHref}>
+                          {reset}
+                        </a>
+                      ))}
+                  </div>
+                )
+              }
+            </div>
+          )
+        }
+        {
+          keepHiddenFamily && !showToolbar && <input type="hidden" name="family" value={hiddenFamily} />
+        }
+        {
+          showAdvanced && wrapAdvanced && (
+            <details class="iw-catalog-advanced" open={advancedOpen || undefined}>
+              <summary>{advancedLabel}</summary>
+              <div class="iw-catalog-advanced__grid">
+                {facets.map((facet) => {
+                  const facetId = `${idPrefix}-facet-${facet.key}`;
+                  const selected = specFilters[facet.key] ?? '';
+                  return (
+                    <div class="iw-field">
+                      <div class="iw-catalog-spec-label">
+                        <label for={facetId}>
+                          <ProductName
+                            label={facet.label}
+                            role={isProductPlanKey(facet.key) || isProductName(facet.label)}
+                          />
+                        </label>
+                      </div>
+                      <div class="iw-catalog-filters__control">
+                        <select id={facetId} class="iw-input" name={`spec_${facet.key}`}>
+                          <option value="">{facetAll}</option>
+                          {facet.values.map((value) => (
+                            <option value={value} selected={value === selected}>
+                              {value}
+                            </option>
+                          ))}
+                        </select>
+                        {facet.definition && (
+                          <CatalogSpecDefinition
+                            text={facet.definition}
+                            label={facet.label}
+                            helpAria={specDefinitionAria}
+                            iconSize={24}
+                          />
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </details>
+          )
+        }
+        {
+          showAdvanced && !wrapAdvanced && (
+            <div class="iw-catalog-filters__facets">
+              {facets.map((facet) => {
+                const facetId = `${idPrefix}-facet-${facet.key}`;
+                const selected = specFilters[facet.key] ?? '';
+                return (
+                  <div class="iw-field iw-catalog-filters__facet">
+                    <div class="iw-catalog-spec-label">
+                      <label for={facetId}>
+                        <ProductName
+                          label={facet.label}
+                          role={isProductPlanKey(facet.key) || isProductName(facet.label)}
+                        />
+                      </label>
+                    </div>
+                    <div class="iw-catalog-filters__control">
+                      <select id={facetId} class="iw-input" name={`spec_${facet.key}`}>
+                        <option value="">{facetAll}</option>
+                        {facet.values.map((value) => (
+                          <option value={value} selected={value === selected}>
+                            {value}
+                          </option>
+                        ))}
+                      </select>
+                      {facet.definition && (
+                        <CatalogSpecDefinition
+                          text={facet.definition}
+                          label={facet.label}
+                          helpAria={specDefinitionAria}
+                          iconSize={24}
+                        />
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )
+        }
+      </fieldset>
+    </form>
+  )
+}
+
+<script>
+  function catalogFilterUrl(form: HTMLFormElement): string {
+    const data = new FormData(form);
+    const q = String(data.get('q') ?? '').trim();
+    const family = String(data.get('family') ?? '').trim();
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    for (const [name, value] of data.entries()) {
+      if (!name.startsWith('spec_')) continue;
+      const trimmed = String(value).trim();
+      if (trimmed) params.set(name, trimmed);
+    }
+    const path = form.getAttribute('action') || window.location.pathname;
+    const catalog = String(data.get('catalog') ?? '').trim();
+    const order = String(data.get('order') ?? '').trim();
+    const perPage = String(data.get('per_page') ?? '').trim();
+    if (catalog) params.set('catalog', catalog);
+    if (family) params.set('family', family);
+    if (order) params.set('order', order);
+    if (perPage) params.set('per_page', perPage);
+    const qs = params.toString();
+    return qs ? `${path}?${qs}` : path;
+  }
+
+  function goCatalogFilters(form: HTMLFormElement) {
+    window.location.assign(catalogFilterUrl(form));
+  }
+
+  function submitCatalogFilters(form: HTMLFormElement) {
+    if (form.getAttribute('data-submit-on-change') !== 'true') return;
+    goCatalogFilters(form);
+  }
+
+  function bindCatalogFilterAutoSubmit() {
+    document.querySelectorAll('form.iw-catalog-filters').forEach((node) => {
+      if (!(node instanceof HTMLFormElement)) return;
+      if (node.dataset.clientFilter === 'true') return;
+      if (node.dataset.iwAutoSubmitBound === '1') return;
+      node.dataset.iwAutoSubmitBound = '1';
+
+      node.addEventListener('submit', (event) => {
+        event.preventDefault();
+        goCatalogFilters(node);
+      });
+
+      node.addEventListener('change', () => {
+        submitCatalogFilters(node);
+      });
+
+      node.addEventListener('search', (event) => {
+        if (!(event.target instanceof HTMLInputElement) || event.target.type !== 'search') return;
+        submitCatalogFilters(node);
+      });
+
+      node.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter') return;
+        if (!(event.target instanceof HTMLInputElement) || event.target.type !== 'search') return;
+        event.preventDefault();
+        submitCatalogFilters(node);
+      });
+    });
+  }
+
+  bindCatalogFilterAutoSubmit();
+  document.addEventListener('astro:page-load', bindCatalogFilterAutoSubmit);
+</script>

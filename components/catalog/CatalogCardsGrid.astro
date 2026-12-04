@@ -1,0 +1,173 @@
+---
+import type { CatalogItemRecord } from '@lib/iwhwi-services/catalog-service.ts';
+import { catalogItemPublicUrl, catalogUrlForLangPrefix } from '@lib/catalog-route-slugs.ts';
+import { catalogListingHref } from '@lib/catalog/catalog-layout-view.ts';
+import { CATALOG_CARD_SPEC_LIMIT, catalogCardSpecRows } from '@lib/catalog/catalog-card-specs.ts';
+import {
+  resolveCatalogListCardStyle,
+  type CatalogListCardStyle,
+  type CatalogListColumns,
+} from '@lib/catalog/sort-items.ts';
+import type { CatalogCardAction } from '@lib/shop/catalog-card-actions.ts';
+import { withCartOpen } from '@lib/shop/shop-routes.ts';
+
+interface Props {
+  lang: string;
+  items: CatalogItemRecord[];
+  actionsById: Map<string, CatalogCardAction>;
+  referenceLabel: string;
+  openLabel: string;
+  titleLevel?: 2 | 3;
+  columns?: CatalogListColumns;
+  cardStyle?: CatalogListCardStyle;
+  cardFlow?: 'fixed' | 'auto';
+}
+
+const {
+  lang,
+  items,
+  actionsById,
+  referenceLabel,
+  openLabel,
+  titleLevel = 3,
+  columns = '3',
+  cardStyle = '1',
+  cardFlow = 'fixed',
+} = Astro.props;
+const returnHref = withCartOpen(`${Astro.url.pathname}${Astro.url.search}`);
+const TitleTag = titleLevel === 2 ? 'h2' : 'h3';
+const visualCardStyle = resolveCatalogListCardStyle(cardStyle);
+const cardRows = catalogCardSpecRows(items);
+// One column keeps the reference beside the family. The photo pill is for multi-column Ligne and Cadre.
+const refOnPhoto = visualCardStyle !== '1' && columns !== '1';
+let specRowCount = 0;
+for (const rows of cardRows.values()) {
+  if (rows.length > specRowCount) specRowCount = rows.length;
+}
+specRowCount = Math.min(specRowCount, CATALOG_CARD_SPEC_LIMIT);
+const cardTrackCount = 4 + specRowCount;
+---
+
+<ul
+  class="iw-catalog-grid"
+  style={`--iw-catalog-grid-cols: ${columns}; --iw-catalog-spec-rows: ${specRowCount}; --iw-catalog-card-rows: ${cardTrackCount}`}
+  data-catalog-cols={columns}
+  data-card-flow={cardFlow}
+  data-card-style={visualCardStyle}
+  data-spec-rows={specRowCount}
+>
+  {
+    items.map((item, index) => {
+      const specs = cardRows.get(item.id) ?? [];
+      const href = catalogItemPublicUrl(lang, item);
+      const familyHref =
+        item.catalogSlug && item.familySlug
+          ? catalogListingHref('/', {
+              lang,
+              treeCatalogSlug: item.catalogSlug,
+              familySlug: item.familySlug,
+            })
+          : catalogListingHref(catalogUrlForLangPrefix(lang), {
+              familyId: item.familyId,
+            });
+      const action = actionsById.get(item.id) ?? { mode: 'none' as const };
+      const shopPrices = action.mode === 'add' || action.mode === 'open'
+        ? { ttc: action.priceLabel, ht: action.priceHt }
+        : null;
+      return (
+        <li style={`--iw-card-i: ${index}`}>
+          <article class="iw-catalog-card">
+            <div class="iw-catalog-card__media">
+              <div class="iw-catalog-card__well">
+                {item.imageUrl ? (
+                  <img
+                    class="iw-catalog-card__photo"
+                    src={item.imageUrl}
+                    alt={item.imageAlt ?? ''}
+                    width="640"
+                    height="480"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                ) : (
+                  <span class="iw-catalog-card__photo iw-catalog-card__photo--empty" aria-hidden="true" />
+                )}
+              </div>
+              {refOnPhoto ? (
+                <p class="iw-catalog-card__ref">
+                  <span class="iw-catalog-card__ref-label">{referenceLabel}</span> {item.reference}
+                </p>
+              ) : null}
+            </div>
+            <div class="iw-catalog-card__kicker">
+              <a class="iw-catalog-card__family" href={familyHref}>
+                {item.familyTitle}
+              </a>
+              {refOnPhoto ? null : (
+                <p class="iw-catalog-card__ref">
+                  <span class="iw-catalog-card__ref-label">{referenceLabel}</span> {item.reference}
+                </p>
+              )}
+            </div>
+            <TitleTag class="iw-catalog-card__title">
+              <a href={href}>{item.title}</a>
+            </TitleTag>
+            {specs.length > 0 ? (
+              <dl class="iw-catalog-card__specs">
+                {specs.map((spec) => (
+                  <div class="iw-catalog-card__spec">
+                    <dt>{spec.label}</dt>
+                    <dd>{spec.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null}
+            <div class="iw-catalog-card__actions">
+              {shopPrices ? (
+                <p class="iw-catalog-card__prices">
+                  <span class="iw-catalog-card__price iw-catalog-card__price--ttc">{shopPrices.ttc}</span>
+                  <span class="iw-catalog-card__price iw-catalog-card__price--ht">{shopPrices.ht}</span>
+                </p>
+              ) : null}
+              {action.mode === 'quote' && action.href ? (
+                <a class="iw-btn iw-btn--accent iw-catalog-card__quote" href={action.href}>
+                  {action.label}
+                </a>
+              ) : action.mode === 'open' ? (
+                <a class="iw-btn iw-btn--accent iw-catalog-card__quote" href={action.href}>
+                  {action.label}
+                </a>
+              ) : action.mode === 'add' ? (
+                <form class="iw-catalog-card__buy-form" method="post" action="/api/shop/cart">
+                  <input type="hidden" name="lang" value={lang} />
+                  <input type="hidden" name="action" value="add" />
+                  <input type="hidden" name="itemId" value={action.shopItemId} />
+                  <input type="hidden" name="qty" value="1" />
+                  <input type="hidden" name="partySize" value="1" />
+                  <input type="hidden" name="intent" value="buy" />
+                  <input type="hidden" name="next" value={returnHref} />
+                  <button class="iw-btn iw-btn--accent iw-catalog-card__quote" type="submit">
+                    {action.label}
+                  </button>
+                </form>
+              ) : null}
+              <a class="iw-catalog-card__open" href={href}>
+                {openLabel}
+                <svg class="iw-catalog-card__chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                  <path
+                    d="M6 3.5 10.5 8 6 12.5"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </a>
+            </div>
+          </article>
+        </li>
+      );
+    })
+  }
+</ul>

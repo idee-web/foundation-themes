@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <title>preview icones</title>
+  <style>
+    body { margin: 0; background: #1a1828; color: #eee; font: 14px system-ui; padding: 1.5rem; }
+    h1 { font-size: 1rem; margin: 0 0 1rem; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; max-width: 960px; }
+    .card {
+      background: color-mix(in oklab, #f5f2ea 6%, transparent);
+      border-radius: 1rem;
+      aspect-ratio: 1;
+      display: flex; align-items: center; justify-content: center;
+      padding: 0.25rem;
+    }
+    .card img { width: 96%; height: 96%; object-fit: contain; }
+    .label { text-align: center; margin-top: 0.4rem; opacity: 0.8; }
+  </style>
+</head>
+<body>
+  <h1>Icônes offres (PNG + WebP)</h1>
+  <div class="grid" id="g"></div>
+  <script>
+    const names = ['vitrine','catalogue','boutique','agenda','visio','portail'];
+    const g = document.getElementById('g');
+    for (const n of names) {
+      const wrap = document.createElement('div');
+      wrap.innerHTML = `<div class="card"><img src="${n}.webp?v=${Date.now()}" alt="${n}"></div><div class="label">${n}</div>`;
+      g.appendChild(wrap);
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+---
+/**
+ * Public catalogs listed by a Catalogue block with no view picker.
+ */
+import { catalogTreePath, catalogUrlForLangPrefix } from '@lib/catalog-route-slugs.ts';
+import { catalogLayoutPublicHref } from '@lib/catalog/catalog-target.ts';
+import { getCatalogUi } from '@lib/catalog/catalog-ui.ts';
+import {
+  getCatalogs,
+  getDefaultCatalogLayout,
+  type CatalogLoadOptions,
+} from '@lib/iwhwi-services/catalog-service.ts';
+
+interface Props {
+  lang: string;
+  emptyLabel: string;
+  loadOptions?: CatalogLoadOptions;
+}
+
+const { lang, emptyLabel, loadOptions } = Astro.props;
+const [ui, catalogs] = await Promise.all([
+  getCatalogUi(lang),
+  getCatalogs(lang, loadOptions),
+]);
+---
+
+{
+  catalogs.length === 0 ? (
+    <p class="iw-list-empty">{emptyLabel}</p>
+  ) : (
+    <ul class="iw-catalog-families__list">
+      {await Promise.all(
+        catalogs.map(async (catalog) => {
+          const layout = await getDefaultCatalogLayout(lang, loadOptions, catalog.id);
+          const href = layout
+            ? catalogLayoutPublicHref(lang, layout, catalog)
+            : catalog.slug
+              ? catalogTreePath(lang, catalog.slug)
+              : catalogUrlForLangPrefix(lang);
+          if (!href) return null;
+          const familyWord = catalog.familyPlural || ui.familyLabel;
+          return (
+            <li>
+              <a href={href} class="iw-catalog-family">
+                <span class="iw-catalog-family__title">{catalog.title}</span>
+                <span class="iw-catalog-family__excerpt">
+                  {sale ? ui.purposeSale : ui.purposeConsultation}
+                  {familyWord ? ` · ${familyWord}` : ''}
+                </span>
+                <span class="iw-catalog-family__excerpt">
+                  {sale ? ui.openShop : ui.openCatalog}
+                </span>
+              </a>
+            </li>
+          );
+        }),
+      )}
+    </ul>
+  )
+}

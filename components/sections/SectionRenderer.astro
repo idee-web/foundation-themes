@@ -6,8 +6,9 @@ import {
   isResolvedPricingSection,
   isResolvedQuotesSection,
 } from '@lib/foundation/section-types.ts';
+import { extractComposerPlansFromPricingSections } from '@lib/catalog/load-composer-pricing-plans.ts';
 import ListSection from '../lists/ListSection.astro';
-import CatalogSection from '@components/catalog/CatalogSection.astro';
+import CatalogSection from '../catalog/CatalogSection.astro';
 import QuotesSection from './QuotesSection.astro';
 import PricingSection from './PricingSection.astro';
 import HeroSection from './HeroSection.astro';
@@ -37,6 +38,13 @@ const visibleSections = isLegalPage
   ? sections.filter((s) => s.collection !== 'section_hero')
   : sections;
 
+const pricingSectionsOnPage = visibleSections.filter(isResolvedPricingSection);
+const pageComposerPlans =
+  pricingSectionsOnPage.length > 0
+    ? extractComposerPlansFromPricingSections(pricingSectionsOnPage)
+    : undefined;
+const hasPageComposerPlans =
+  pageComposerPlans !== undefined && Object.keys(pageComposerPlans).length > 0;
 ---
 
 {
@@ -54,7 +62,11 @@ const visibleSections = isLegalPage
     }
     if (isResolvedCatalogSection(section)) {
       return (
-        <CatalogSection section={section} lang={lang} />
+        <CatalogSection
+          section={section}
+          lang={lang}
+          composerPlans={hasPageComposerPlans ? pageComposerPlans : undefined}
+        />
       );
     }
     switch (section.collection) {
