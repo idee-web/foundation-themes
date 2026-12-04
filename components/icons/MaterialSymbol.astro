@@ -1,0 +1,46 @@
+---
+/**
+ * Renders a Directus `select-icon` value: Material Symbols (default) or Social (Font Awesome brands).
+ */
+import { isDirectusSocialIcon, resolveDirectusSocialIcon } from '@lib/cms-icon.ts';
+
+interface Props {
+  name?: string | null;
+  size?: number;
+  class?: string;
+  filled?: boolean;
+}
+
+const { name, size = 18, class: className, filled = false } = Astro.props;
+const glyph = name?.trim();
+const socialIcon = glyph && isDirectusSocialIcon(glyph) ? resolveDirectusSocialIcon(glyph) : null;
+---
+
+{
+  socialIcon ? (
+    <svg
+      class:list={['cms-social-icon', className]}
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox={socialIcon.viewBox}
+      width={size}
+      height={size}
+      aria-hidden="true"
+    >
+      <path d={socialIcon.path} />
+    </svg>
+  ) : (
+    glyph && (
+      <span
+        class:list={[
+          'material-symbols-outlined inline-block align-middle leading-none',
+          filled && 'material-symbols-filled',
+          className,
+        ]}
+        style={`font-size: ${size}px;`}
+        aria-hidden="true"
+      >
+        {glyph}
+      </span>
+    )
+  )
+}

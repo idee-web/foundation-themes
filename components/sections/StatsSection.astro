@@ -1,0 +1,63 @@
+---
+import type { ResolvedSection } from '@lib/foundation/section-types.ts';
+import { getSectionThemeClasses, SECTION_THEME_BORDER, SECTION_THEME_SHELL } from '@lib/foundation/section-theme.ts';
+import { parseFoundationSectionItems } from '@lib/foundation/section-items.ts';
+import SectionThemeBackdrop from './SectionThemeBackdrop.astro';
+import SectionFoundationImage from './SectionFoundationImage.astro';
+import FoundationSectionItemsGrid from './FoundationSectionItemsGrid.astro';
+
+interface Props {
+  section: ResolvedSection;
+  lang: string;
+}
+
+const { section, lang } = Astro.props;
+const c = section.content;
+const t = getSectionThemeClasses(section.init.theme, 'brand');
+const title = c.title?.trim() || (lang === 'fr' ? 'Chiffres clés' : 'Key figures');
+const anchor = section.init.anchor_id?.trim() || undefined;
+const contentItems = parseFoundationSectionItems(c, section.init.theme, { fallbackTheme: t.theme });
+---
+
+<section
+  id={anchor}
+  class={`${SECTION_THEME_SHELL} ${SECTION_THEME_BORDER} px-6 py-16 sm:py-20 ${t.sectionBg}`}
+  data-visibility={section.init.visibility ?? 'always'}
+  data-section-theme={t.theme}
+>
+  <SectionThemeBackdrop t={t} />
+
+  <div class="relative z-10 mx-auto max-w-6xl">
+    {c.eyebrow?.trim() && (
+      <p class={`text-xs font-semibold uppercase tracking-[0.28em] mb-2 text-center ${t.eyebrow}`}>{c.eyebrow}</p>
+    )}
+    <h2 class={`text-3xl font-semibold tracking-tight text-center sm:text-4xl ${t.heading}`}>{title}</h2>
+    {
+      section.imageUrl && (
+        <div class="mx-auto mt-10 max-w-4xl">
+          <SectionFoundationImage
+            src={section.imageUrl}
+            alt={c.image_alt?.trim() || title}
+            position={section.init.image_position}
+            width={1120}
+            height={630}
+            layout="banner"
+          />
+        </div>
+      )
+    }
+    {contentItems ? (
+      <FoundationSectionItemsGrid
+        content={c}
+        sectionTheme={section.init.theme}
+        fallbackTheme={t.theme}
+        lang={lang}
+        class="mt-10"
+      />
+    ) : (
+      <p class={`mt-6 text-center ${t.muted}`}>
+        {lang === 'fr' ? 'Statistiques à venir.' : 'Stats coming soon.'}
+      </p>
+    )}
+  </div>
+</section>

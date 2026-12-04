@@ -1,0 +1,46 @@
+---
+import { isFoundationImageOnRight } from '@lib/foundation/preview-demo-media.ts';
+
+interface Props {
+  src: string;
+  alt: string;
+  position?: string | null;
+  width: number;
+  height: number;
+  layout: 'banner' | 'portrait' | 'avatar' | 'panel';
+  loading?: 'lazy' | 'eager';
+  fetchpriority?: 'high' | 'low' | 'auto';
+}
+
+const { src, alt, position, width, height, layout, loading = 'lazy', fetchpriority } = Astro.props;
+const imageRight = isFoundationImageOnRight(position);
+
+const layoutClasses: Record<Props['layout'], string> = {
+  banner: 'aspect-[16/9] w-full object-cover sm:aspect-[2/1]',
+  portrait: 'aspect-[4/5] w-full object-cover object-[center_42%] sm:aspect-[5/6] sm:object-[center_38%]',
+  avatar: 'aspect-square h-auto w-full max-w-[11rem] object-cover',
+  panel: 'absolute inset-0 h-full w-full object-cover',
+};
+---
+
+<figure
+  class:list={[
+    'm-0 overflow-hidden',
+    layout === 'panel' && 'absolute inset-0',
+    layout === 'banner' && 'rounded-[1.35rem] ring-2 ring-white/90 shadow-[0_24px_65px_-28px_rgba(29,27,1,0.2)]',
+    layout === 'portrait' && 'relative rounded-[1.75rem] shadow-[0_28px_80px_-20px_rgba(0,0,0,0.45)] ring-2 ring-brand-cream/15',
+    layout === 'avatar' && 'w-full max-w-[11rem] overflow-hidden rounded-2xl shadow-lg ring-2 ring-brand-green/10',
+  ]}
+  data-image-position={imageRight ? 'right' : 'left'}
+>
+  <img
+    src={src}
+    alt={alt}
+    width={width}
+    height={height}
+    class={layoutClasses[layout]}
+    loading={loading}
+    decoding="async"
+    fetchpriority={fetchpriority}
+  />
+</figure>

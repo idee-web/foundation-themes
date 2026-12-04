@@ -1,0 +1,109 @@
+---
+import type { ResolvedSection } from '@lib/foundation/section-types.ts';
+import { getSectionThemeClasses, SECTION_THEME_BORDER, SECTION_THEME_SHELL } from '@lib/foundation/section-theme.ts';
+import SectionThemeBackdrop from './SectionThemeBackdrop.astro';
+import SectionFoundationImage from './SectionFoundationImage.astro';
+import { isFoundationImageOnRight } from '@lib/foundation/preview-demo-media.ts';
+
+interface Props {
+  section: ResolvedSection;
+  lang: string;
+  pageKind?: string | null;
+}
+
+const { section, lang, pageKind } = Astro.props;
+const c = section.content;
+const isLegalPage = pageKind === 'legal';
+const t = getSectionThemeClasses(section.init.theme, 'light');
+const title =
+  c.title?.trim() ||
+  (isLegalPage
+    ? lang === 'fr'
+      ? 'Mentions légales'
+      : 'Legal notice'
+    : lang === 'fr'
+      ? 'Notre approche'
+      : 'Our approach');
+const anchor = section.init.anchor_id?.trim() || undefined;
+const isPageIntro = anchor === 'page-intro' || isLegalPage;
+const HeadingTag = isPageIntro ? 'h1' : 'h2';
+const imageRight = isFoundationImageOnRight(section.init.image_position);
+const showImage = Boolean(section.imageUrl?.trim());
+---
+
+
+<section
+  id={anchor}
+  class:list={[
+    SECTION_THEME_SHELL,
+    SECTION_THEME_BORDER,
+    'px-6',
+    isPageIntro ? 'pb-12 pt-10 sm:pb-14 sm:pt-12' : 'py-20 sm:py-28',
+    t.sectionBg,
+    isLegalPage && 'iw-section-prose--legal',
+  ]}
+  data-visibility={section.init.visibility ?? 'always'}
+>
+  <SectionThemeBackdrop t={t} />
+
+  <div
+    class:list={[
+      'relative z-10 mx-auto',
+      isLegalPage ? 'max-w-3xl' : isPageIntro ? 'max-w-3xl text-center' : showImage ? 'max-w-6xl' : 'max-w-3xl',
+    ]}
+  >
+    {c.eyebrow?.trim() && (
+      <p class={`text-xs font-semibold uppercase tracking-[0.28em] mb-4 ${t.eyebrow}`}>{c.eyebrow}</p>
+    )}
+    <HeadingTag class={`text-3xl font-semibold tracking-tight sm:text-4xl ${t.heading}`}>{title}</HeadingTag>
+    {c.subtitle?.trim() && (
+      <p class:list={[`mt-4 text-lg leading-relaxed ${t.body}`, isLegalPage && 'text-brand-green/80']}>
+        {c.subtitle}
+      </p>
+    )}
+
+    {
+      showImage && !isPageIntro ? (
+        <div
+          class:list={[
+            'mt-10 grid items-start gap-10 md:grid-cols-12 md:gap-12 lg:gap-14 foundation-preview-prose-split',
+            isPageIntro && 'text-center',
+          ]}
+          data-preview-split-grid
+        >
+          <div class:list={['iw-section-col md:col-span-5', imageRight ? 'md:order-2' : 'md:order-1']} data-preview-media-col data-preview-media>
+            <SectionFoundationImage
+              src={section.imageUrl!}
+              alt={c.image_alt?.trim() || title}
+              position={section.init.image_position}
+              width={1120}
+              height={630}
+              layout="banner"
+            />
+          </div>
+          <div class:list={['iw-section-col md:col-span-7', imageRight ? 'md:order-1' : 'md:order-2']} data-preview-copy-col>
+            {c.body && (
+              <div
+                class:list={[
+                  'max-w-none',
+                  isLegalPage ? 'iw-legal-doc' : `prose prose-lg ${t.isColoredBg ? 'prose-invert' : ''}`,
+                ]}
+                set:html={c.body}
+              />
+            )}
+          </div>
+        </div>
+      ) : (
+        c.body && (
+          <div
+            class:list={[
+              'mt-8 max-w-none',
+              isLegalPage ? 'iw-legal-doc' : `prose prose-lg ${t.isColoredBg ? 'prose-invert' : ''}`,
+            ]}
+            set:html={c.body}
+          />
+        )
+      )
+    }
+  </div>
+</section>

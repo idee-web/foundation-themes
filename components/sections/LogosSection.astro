@@ -1,0 +1,86 @@
+---
+import type { ResolvedSection, SectionItemRow } from '@lib/foundation/section-types.ts';
+import { getSectionThemeClasses, SECTION_THEME_SHELL } from '@lib/foundation/section-theme.ts';
+import SectionThemeBackdrop from './SectionThemeBackdrop.astro';
+
+interface Props {
+  section: ResolvedSection;
+  lang: string;
+}
+
+const { section, lang } = Astro.props;
+const c = section.content;
+const t = getSectionThemeClasses(section.init.theme, 'light');
+const items = Array.isArray(c.items)
+  ? c.items.filter((i) => i?.title?.trim() || i?.label?.trim() || i?.url?.trim())
+  : [];
+const eyebrow = c.eyebrow?.trim() || (lang === 'fr' ? "Ils m'ont fait confiance" : 'Trusted by');
+const anchor = section.init.anchor_id?.trim() || undefined;
+
+const fallbackItems: SectionItemRow[] = [
+  { title: 'eBay' },
+  { title: 'Carrefour' },
+  { title: 'Danone' },
+  { title: 'SNCF' },
+  { title: 'TBWA\\Corporate' },
+  { title: 'idealCO' },
+];
+const displayItems = items.length > 0 ? items : fallbackItems;
+
+const listClass =
+  'mx-auto mt-5 grid w-full max-w-4xl list-none grid-cols-2 gap-x-4 gap-y-4 p-0 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-5 lg:grid-cols-4';
+const itemClass =
+  'text-[0.65rem] font-semibold uppercase leading-snug tracking-[0.1em] sm:text-xs sm:tracking-[0.12em] md:text-sm';
+const itemColorClass = t.isColoredBg ? 'text-white/80' : 'text-brand-ink/70';
+const itemHoverClass = t.isColoredBg ? 'hover:text-white' : 'hover:text-brand-ink';
+---
+
+<section
+  id={anchor}
+  class={`${SECTION_THEME_SHELL} border-y border-brand-green/10 py-10 ${t.isColoredBg ? 'bg-brand-green text-white' : 'bg-[#eceae6]/60'}`}
+  aria-label={eyebrow}
+  data-visibility={section.init.visibility ?? 'always'}
+>
+  {t.isColoredBg && <SectionThemeBackdrop t={t} />}
+
+  <div class="relative z-10 mx-auto max-w-6xl px-6 text-center">
+    {
+      section.imageUrl && (
+        <figure class="mx-auto mb-8 max-w-3xl overflow-hidden rounded-xl">
+          <img
+            src={section.imageUrl}
+            alt={c.image_alt?.trim() || eyebrow}
+            width="1120"
+            height="280"
+            class="aspect-[4/1] w-full object-cover"
+            loading="lazy"
+            decoding="async"
+          />
+        </figure>
+      )
+    }
+    <p class={`text-[0.65rem] font-semibold uppercase tracking-[0.28em] ${t.isColoredBg ? 'text-brand-gold' : 'text-brand-green/70'}`}>{eyebrow}</p>
+    <ul class={listClass}>
+      {displayItems.map((item) => {
+        const label = item.title?.trim() || item.label?.trim();
+        if (!label) return null;
+
+        return (
+          <li class="flex items-center justify-center px-1 text-center">
+            {item.url ? (
+              <a
+                href={item.url}
+                rel="noopener noreferrer"
+                class={`${itemClass} ${itemColorClass} ${itemHoverClass} no-underline transition`}
+              >
+                {label}
+              </a>
+            ) : (
+              <span class={`${itemClass} ${itemColorClass}`}>{label}</span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  </div>
+</section>

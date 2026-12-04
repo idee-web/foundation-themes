@@ -1,0 +1,135 @@
+---
+import HeaderNavItem from './HeaderNavItem.astro';
+import HeaderNavPanel from './HeaderNavPanel.astro';
+import MaterialSymbol from '../icons/MaterialSymbol.astro';
+import { headerNavCopy, isNavItemCurrent } from '@lib/header-nav.ts';
+import { isMenuHrefCurrent, type MenuItemLink } from '@lib/iwhwi-services/menu-service.ts';
+
+interface Props {
+  item: MenuItemLink;
+  lang: string;
+  variant: 'mega' | 'horizontal' | 'mobile';
+  pathname: string;
+  search: string;
+  linkClass: string;
+}
+
+const { item, lang, variant, pathname, search, linkClass } = Astro.props;
+const copy = headerNavCopy(lang);
+const hasChildren = item.children.length > 0;
+const current = isNavItemCurrent(item, pathname, search);
+const panelId = variant === 'mobile' ? `header-mobile-sub-${item.id}` : `header-mega-${item.id}`;
+const triggerLabel = `${item.label}, ${copy.submenu}`;
+const childOwnsParentHref = item.children.some((child) => child.href === item.href);
+---
+
+{
+  !hasChildren ? (
+    <li>
+      <a
+        href={item.href}
+        class={linkClass}
+        aria-current={current ? 'page' : undefined}
+        target={item.openInNewTab ? '_blank' : undefined}
+        rel={item.openInNewTab ? 'noopener noreferrer' : undefined}
+      >
+        {item.icon && <MaterialSymbol name={item.icon} size={16} class="mr-1" />}
+        {item.label}
+      </a>
+    </li>
+  ) : variant === 'mobile' ? (
+    <li class="iw-header-mobile-branch">
+      <div class="flex w-full items-stretch">
+        <a
+          href={item.href}
+          class={`${linkClass} min-w-0 flex-1`}
+          aria-current={current ? 'page' : undefined}
+          target={item.openInNewTab ? '_blank' : undefined}
+          rel={item.openInNewTab ? 'noopener noreferrer' : undefined}
+        >
+          {item.icon && <MaterialSymbol name={item.icon} size={16} class="mr-1" />}
+          {item.label}
+        </a>
+        <button
+          type="button"
+          class="iw-header-sub-trigger iw-header-mobile-disclosure inline-flex shrink-0 items-center justify-center border-0 bg-transparent px-3 text-brand-ink-muted"
+          aria-expanded="false"
+          aria-controls={panelId}
+          aria-label={triggerLabel}
+          data-header-sub-trigger={item.id}
+        >
+          <span class="iw-header-sub-chevron material-symbols-outlined text-base" aria-hidden="true">
+            expand_more
+          </span>
+        </button>
+      </div>
+      <ul id={panelId} class="iw-header-mobile-sub m-0 mt-0.5 list-none pl-3" hidden>
+        {
+          !childOwnsParentHref && (
+            <li>
+              <a
+                href={item.href}
+                class={linkClass}
+                aria-current={isMenuHrefCurrent(item.href, pathname, search) ? 'page' : undefined}
+                target={item.openInNewTab ? '_blank' : undefined}
+                rel={item.openInNewTab ? 'noopener noreferrer' : undefined}
+              >
+                {copy.seeAll}
+              </a>
+            </li>
+          )
+        }
+        {
+          item.children.map((child) => (
+            <HeaderNavItem
+              item={child}
+              lang={lang}
+              variant="mobile"
+              pathname={pathname}
+              search={search}
+              linkClass={linkClass}
+            />
+          ))
+        }
+      </ul>
+    </li>
+  ) : (
+    <li class="iw-header-nav-item relative" data-header-nav-item={item.id}>
+      <div
+        class:list={[
+          'iw-header-nav-link iw-header-nav-parent inline-flex items-center rounded-none text-sm font-medium text-brand-ink-muted transition hover:text-brand-green',
+          current && 'is-current text-brand-green',
+        ]}
+      >
+        <a
+          href={item.href}
+          class="iw-header-nav-parent-link inline-flex items-center gap-1 text-inherit no-underline"
+          aria-current={current ? 'page' : undefined}
+          target={item.openInNewTab ? '_blank' : undefined}
+          rel={item.openInNewTab ? 'noopener noreferrer' : undefined}
+        >
+          {item.icon && <MaterialSymbol name={item.icon} size={16} class="iw-header-nav-parent-icon" />}
+          {item.label}
+        </a>
+        <button
+          type="button"
+          class="iw-header-sub-trigger iw-header-mega-disclosure"
+          aria-expanded="false"
+          aria-controls={panelId}
+          aria-label={triggerLabel}
+          data-header-mega-trigger={item.id}
+          data-header-nav-variant={variant}
+        >
+          <span class="iw-header-sub-chevron material-symbols-outlined text-base" aria-hidden="true">
+            expand_more
+          </span>
+        </button>
+      </div>
+      {
+        variant === 'horizontal' && (
+          <HeaderNavPanel item={item} lang={lang} pathname={pathname} search={search} />
+        )
+      }
+    </li>
+  )
+}

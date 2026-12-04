@@ -1,0 +1,117 @@
+---
+import HeaderMegaPanel from './HeaderMegaPanel.astro';
+import HeaderNavCascade from './HeaderNavCascade.astro';
+import HeaderNavColumns from './HeaderNavColumns.astro';
+import HeaderNavList from './HeaderNavList.astro';
+import { headerNavCopy } from '@lib/header-nav.ts';
+import { resolveMenuPanel } from '@lib/menu/children-display.ts';
+import type { MenuItemLink } from '@lib/iwhwi-services/menu-service.ts';
+
+interface Props {
+  item: MenuItemLink;
+  lang: string;
+  pathname: string;
+  search: string;
+}
+
+const { item, lang, pathname, search } = Astro.props;
+const copy = headerNavCopy(lang);
+const panel = resolveMenuPanel(item);
+const flyout = panel.kind === 'dropdown';
+const style = flyout ? panel.dropdownStyle : panel.megaStyle;
+const panelId = `header-mega-${item.id}`;
+const childOwnsParentHref = item.children.some((child) => child.href === item.href);
+const showFlyoutSeeAll = flyout && style === 'list' && !childOwnsParentHref;
+---
+
+<div
+  id={panelId}
+  class:list={[
+    flyout
+      ? 'iw-header-flyout iw-header-nav-flyout absolute top-full left-0 z-50 w-max max-w-[calc(100vw-2rem)]'
+      : 'iw-header-mega-panel',
+  ]}
+  hidden
+  data-header-mega-panel={item.id}
+  data-panel-kind={panel.kind}
+  data-panel-style={style}
+>
+  {
+    style === 'cards' ? (
+      <HeaderMegaPanel item={item} lang={lang} pathname={pathname} search={search} />
+    ) : (
+      <div
+        class:list={[
+          'iw-header-nav-branch',
+          flyout
+            ? 'iw-header-nav-flyout-body'
+            : 'iw-zone iw-zone--header grid items-start gap-6 py-6 lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] lg:gap-10 lg:py-8',
+        ]}
+      >
+        {
+          flyout && style !== 'list' ? (
+            <a
+              href={item.href}
+              class="iw-header-nav-see-all mb-1 block rounded-lg px-3 py-2 text-sm font-semibold text-brand-green no-underline hover:bg-brand-green/[0.04]"
+              target={item.openInNewTab ? '_blank' : undefined}
+              rel={item.openInNewTab ? 'noopener noreferrer' : undefined}
+            >
+              {copy.seeAll}
+            </a>
+          ) : flyout ? null : (
+            <div class="iw-header-mega-intro">
+              <p class="m-0 text-lg font-semibold text-brand-green">{item.label}</p>
+              {item.description && (
+                <p class="mt-2 mb-0 text-sm leading-relaxed text-brand-ink-muted">{item.description}</p>
+              )}
+              <a
+                href={item.href}
+                class="iw-header-mega-see-all mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-green no-underline hover:text-brand-green-light"
+                target={item.openInNewTab ? '_blank' : undefined}
+                rel={item.openInNewTab ? 'noopener noreferrer' : undefined}
+              >
+                {copy.seeAll}
+                <span aria-hidden="true">-&gt;</span>
+              </a>
+            </div>
+          )
+        }
+        <div class="iw-header-nav-stage min-w-0">
+          {
+            style === 'columns' ? (
+              <HeaderNavColumns
+                parent={item}
+                lang={lang}
+                pathname={pathname}
+                search={search}
+                columns={item.megaChildColumns}
+              />
+            ) : style === 'cascade' ? (
+              <HeaderNavCascade
+                parent={item}
+                depth={0}
+                lang={lang}
+                pathname={pathname}
+                search={search}
+              />
+            ) : (
+              <HeaderNavList parent={item} lang={lang} pathname={pathname} search={search} />
+            )
+          }
+        </div>
+        {
+          showFlyoutSeeAll && (
+            <a
+              href={item.href}
+              class="iw-header-nav-see-all"
+              target={item.openInNewTab ? '_blank' : undefined}
+              rel={item.openInNewTab ? 'noopener noreferrer' : undefined}
+            >
+              {copy.seeAll}
+            </a>
+          )
+        }
+      </div>
+    )
+  }
+</div>

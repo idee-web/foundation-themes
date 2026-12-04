@@ -1,0 +1,106 @@
+---
+import type { ResolvedSection } from '@lib/foundation/section-types.ts';
+import { sectionCtaLinks } from '@lib/foundation/section-cta.ts';
+import { hasSectionCmsImage } from '@lib/foundation/section-types.ts';
+import { getSectionThemeClasses, SECTION_THEME_SHELL } from '@lib/foundation/section-theme.ts';
+import SectionThemeBackdrop from './SectionThemeBackdrop.astro';
+import SectionFoundationImage from './SectionFoundationImage.astro';
+import { isFoundationImageOnRight } from '@lib/foundation/preview-demo-media.ts';
+
+interface Props {
+  section: ResolvedSection;
+  lang: string;
+}
+
+const { section, lang } = Astro.props;
+const c = section.content;
+const t = getSectionThemeClasses(section.init.theme, 'light');
+const anchor = section.init.anchor_id?.trim() || undefined;
+
+const title = c.title?.trim() || (lang === 'fr' ? 'Et si nous faisions connaissance ?' : 'Ready to talk?');
+const subtitle = c.subtitle?.trim() || (lang === 'fr' ? 'Pas de promesse générique. Quelques minutes ensemble.' : 'No generic promises. Just a few minutes together.');
+const cta = sectionCtaLinks(c);
+const primaryLabel = cta.primaryLabel || (lang === 'fr' ? 'Prendre rendez-vous' : 'Book a call');
+const primaryHref = cta.primaryHref || `/${lang}/contact`;
+const eyebrow = c.eyebrow?.trim();
+const imageRight = isFoundationImageOnRight(section.init.image_position);
+const panelSrc = section.imageUrl?.trim() || null;
+const hasPanelImage = hasSectionCmsImage(section);
+const copyFirst = imageRight;
+const panelAlt = c.image_alt?.trim() || '';
+---
+
+
+<section
+  id={anchor}
+  class={`${SECTION_THEME_SHELL} border-t border-brand-green/10 ${t.isColoredBg ? 'bg-brand-green text-white' : ''}`}
+  data-visibility={section.init.visibility ?? 'always'}
+>
+  {
+    t.isColoredBg ? (
+      <SectionThemeBackdrop t={t} />
+    ) : (
+      <div class="pointer-events-none absolute inset-0" aria-hidden="true">
+        <div class="absolute inset-0 bg-[linear-gradient(180deg,#fdf9f3_0%,#FCF5EB_45%,#faf6ef_100%)]" />
+        <div class="absolute left-1/3 top-16 h-72 w-72 rounded-full bg-brand-gold/14 blur-[95px]" />
+        <div class="absolute bottom-0 right-1/4 h-64 w-64 rounded-full bg-brand-green/[0.06] blur-[85px]" />
+        <div class="absolute inset-0 opacity-[0.35] [background-image:radial-gradient(circle_at_1px_1px,rgba(29,70,48,0.06)_1px,transparent_0)] [background-size:30px_30px]" />
+      </div>
+    )
+  }
+
+  <div class="relative z-10 px-6 py-20 sm:py-28">
+    <div
+      class:list={[
+        'foundation-preview-cta-grid mx-auto grid min-w-0 max-w-5xl overflow-hidden rounded-2xl border shadow-[0_28px_80px_-34px_rgba(29,27,1,0.12)]',
+        hasPanelImage && 'md:grid-cols-2',
+        t.isColoredBg ? 'border-white/15 bg-white/5 ring-2 ring-white/10' : 'border-brand-green/12 bg-white ring-2 ring-white/90',
+      ]}
+      data-preview-split-grid
+    >
+
+      {/* Copy + CTA — full-width card when no panel image */}
+      <div
+        class:list={[
+          'iw-section-col flex min-w-0 flex-col justify-center px-6 py-10 sm:px-12 sm:py-12 md:py-16',
+          hasPanelImage && (copyFirst ? 'md:order-1' : 'md:order-2'),
+          !hasPanelImage && 'items-center text-center',
+        ]}
+        data-preview-copy-col
+      >
+        {eyebrow && (
+          <p class={`text-xs font-semibold uppercase tracking-[0.3em] ${t.eyebrow}`}>{eyebrow}</p>
+        )}
+        <h2 class={`mt-5 text-3xl font-semibold tracking-tight ${t.heading}`}>{title}</h2>
+        <p class={`mt-6 max-w-xl text-base leading-relaxed sm:text-lg ${t.isColoredBg ? 'text-white/88' : 'text-brand-ink/[0.88]'}`}>{subtitle}</p>
+        <a href={primaryHref} class={`iw-btn iw-btn--accent mt-10 w-full max-w-xs sm:w-fit sm:max-w-none${t.onDarkBtn}`}>
+          {primaryLabel}
+        </a>
+      </div>
+
+      {/* Panel image — only when CMS photo is enabled */}
+      {
+        hasPanelImage && (
+          <div
+            class:list={[
+              'iw-section-col relative min-h-[14rem] min-w-0 bg-brand-cream md:min-h-[28rem]',
+              copyFirst ? 'md:order-2' : 'md:order-1',
+            ]}
+            data-preview-media-col
+            data-preview-media
+          >
+            <SectionFoundationImage
+              src={panelSrc!}
+              alt={panelAlt}
+              position={section.init.image_position}
+              width={960}
+              height={800}
+              layout="panel"
+            />
+            <div class="absolute inset-0 z-[1] bg-brand-green/10 mix-blend-multiply" aria-hidden="true"></div>
+          </div>
+        )
+      }
+    </div>
+  </div>
+</section>

@@ -1,0 +1,54 @@
+---
+import type { SitePublishedLanguageRow } from '@lib/site-languages.ts';
+
+interface Props {
+  lang: string;
+  locales: SitePublishedLanguageRow[];
+  translationUrls?: Record<string, string>;
+}
+
+const { lang, locales, translationUrls = {} } = Astro.props;
+
+if (locales.length < 2) {
+  return null;
+}
+
+const groupLabel = lang === 'fr' ? 'Langue du site' : 'Site language';
+---
+
+<nav class="iw-lang-switch w-fit" aria-label={groupLabel}>
+  <ul class="m-0 inline-flex list-none items-center gap-0.5 rounded-full border border-brand-green/15 bg-white/90 p-0.5 shadow-sm">
+    {
+      locales.map((locale) => {
+        const isCurrent = locale.prefix === lang;
+        const code = locale.prefix.toUpperCase();
+        const href = translationUrls[locale.prefix] ?? `/${locale.prefix}`;
+
+        return (
+          <li>
+            {isCurrent ? (
+              <span
+                class="inline-flex min-w-[2.25rem] items-center justify-center rounded-full bg-brand-green px-2.5 py-1.5 text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-white"
+                aria-current="true"
+                title={locale.label}
+              >
+                {code}
+              </span>
+            ) : (
+              <a
+                href={href}
+                hreflang={locale.prefix}
+                lang={locale.prefix}
+                class="inline-flex min-w-[2.25rem] items-center justify-center rounded-full px-2.5 py-1.5 text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-brand-ink-muted no-underline transition hover:bg-brand-green/5 hover:text-brand-green"
+                aria-label={locale.label}
+                title={locale.label}
+              >
+                {code}
+              </a>
+            )}
+          </li>
+        );
+      })
+    }
+  </ul>
+</nav>

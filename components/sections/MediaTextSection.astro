@@ -1,0 +1,237 @@
+---
+import type { ResolvedSection } from '@lib/foundation/section-types.ts';
+import { sectionCtaLinks } from '@lib/foundation/section-cta.ts';
+import { hasSectionCmsImage } from '@lib/foundation/section-types.ts';
+import { getSectionThemeClasses, SECTION_THEME_BORDER, SECTION_THEME_SHELL } from '@lib/foundation/section-theme.ts';
+import SectionThemeBackdrop from './SectionThemeBackdrop.astro';
+import SectionFoundationImage from './SectionFoundationImage.astro';
+import FoundationImageCard from './FoundationImageCard.astro';
+import FoundationSectionItemsGrid from './FoundationSectionItemsGrid.astro';
+import { parseFoundationSectionItems } from '@lib/foundation/section-items.ts';
+import {
+  hasFoundationImageSideLayout,
+  isFoundationImageOnRight,
+} from '@lib/foundation/preview-demo-media.ts';
+
+interface Props {
+  section: ResolvedSection;
+  lang: string;
+}
+
+const { section, lang } = Astro.props;
+const c = section.content;
+const t = getSectionThemeClasses(section.init.theme, 'light');
+const anchor = section.init.anchor_id?.trim() || undefined;
+
+const title = c.title?.trim() || (lang === 'fr' ? 'À propos' : 'About');
+const sideImageLayout = hasFoundationImageSideLayout(section.init.image_position);
+const imageRight = isFoundationImageOnRight(section.init.image_position);
+const portraitSrc = section.imageUrl?.trim() || null;
+const hasMediaPortrait = hasSectionCmsImage(section);
+const copyFirst = imageRight;
+const portraitAlt =
+  c.image_alt?.trim() ||
+  (lang === 'fr' ? 'Illustration de la section' : 'Section illustration');
+const cta = sectionCtaLinks(c);
+const primaryHref = cta.primaryHref;
+const secondaryHref = cta.secondaryHref;
+const secondaryLabel = cta.secondaryLabel;
+
+const showMediaColumn = sideImageLayout
+  ? hasMediaPortrait || Boolean(section.imageCard)
+  : hasMediaPortrait;
+
+const parsedStatItems = parseFoundationSectionItems(c, section.init.theme, { fallbackTheme: t.theme });
+const hasCmsStatItems = parsedStatItems != null && parsedStatItems.items.length > 0;
+const defaultStatTiles =
+  !hasCmsStatItems && !sideImageLayout
+    ? [
+        {
+          value: '25 ans',
+          label:
+            lang === 'fr'
+              ? 'Grandes entreprises, agence et PME en croissance'
+              : 'Major companies, agency and high-growth SMEs',
+        },
+        {
+          value: lang === 'fr' ? 'Un pilotage' : 'One contact',
+          label:
+            lang === 'fr'
+              ? 'Stratégie et mise en œuvre, même interlocutrice'
+              : 'Strategy and execution, single point of contact',
+        },
+      ]
+    : null;
+---
+
+<section
+  id={anchor}
+  class={`${SECTION_THEME_SHELL} ${SECTION_THEME_BORDER} px-6 py-20 sm:py-28 ${t.sectionBg}`}
+  data-visibility={section.init.visibility ?? 'always'}
+  data-section-theme={t.theme}
+>
+  <SectionThemeBackdrop t={t} />
+
+  <div class="relative z-10 mx-auto max-w-6xl">
+    <header class="mx-auto max-w-3xl text-center">
+      {c.eyebrow?.trim() && (
+        <p class={`text-xs font-semibold uppercase tracking-[0.3em] ${t.eyebrow}`}>
+          {c.eyebrow}
+        </p>
+      )}
+      <h2 class={`mt-4 text-3xl font-semibold leading-[1.15] tracking-tight sm:text-4xl lg:text-[2.35rem] ${t.heading}`}>
+        {title}
+      </h2>
+    </header>
+
+    <div class="mt-14 grid items-start gap-10 md:grid-cols-12 md:gap-12 lg:gap-14" data-preview-split-grid>
+      {
+        showMediaColumn && (
+          <div
+            class:list={[
+              'iw-section-col relative mx-auto max-w-sm md:sticky md:top-28 md:mx-0 md:col-span-4 md:max-w-none md:self-start',
+              copyFirst ? 'md:order-2' : 'md:order-1',
+            ]}
+            data-preview-media-col
+            data-preview-media
+          >
+            {
+              sideImageLayout ? (
+                <FoundationImageCard
+                  section={section}
+                  lang={lang}
+                  fallbackCtaHref={primaryHref}
+                  animateClass="relative mx-auto max-w-sm md:max-w-none"
+                />
+              ) : (
+                <>
+                  <div class="absolute -right-3 -top-3 h-full w-full rounded-[2rem] border border-brand-gold/35 bg-brand-gold/5 sm:-right-5 sm:-top-5" aria-hidden="true"></div>
+                  <div class="absolute -bottom-4 -left-4 h-32 w-32 rounded-full bg-brand-cream/10 blur-2xl sm:h-40 sm:w-40" aria-hidden="true"></div>
+
+                  <div class="relative overflow-hidden rounded-[1.75rem] shadow-[0_28px_80px_-20px_rgba(0,0,0,0.45)] ring-2 ring-brand-cream/15">
+                    <SectionFoundationImage
+                      src={portraitSrc!}
+                      alt={portraitAlt}
+                      position={section.init.image_position}
+                      width={1200}
+                      height={1500}
+                      layout="portrait"
+                    />
+                    <figcaption class="absolute inset-x-0 bottom-0 z-[1] bg-gradient-to-t from-black/65 via-black/25 to-transparent px-6 pb-5 pt-16 text-sm">
+                      <span class="text-[0.65rem] font-semibold uppercase tracking-[0.22em] text-brand-gold">Delphine Rieutord</span>
+                      <span class="mt-1 block text-[0.9rem] font-medium leading-snug text-white/95">
+                        {c.subtitle?.trim() || (lang === 'fr' ? 'Directrice de la communication externalisée' : 'Outsourced Communication Director')}
+                      </span>
+                    </figcaption>
+                  </div>
+
+                  {hasCmsStatItems ? (
+                    <FoundationSectionItemsGrid
+                      content={c}
+                      sectionTheme={section.init.theme}
+                      fallbackTheme={t.theme}
+                      lang={lang}
+                      maxItems={2}
+                      gridColumns={2}
+                      class="mt-6"
+                    />
+                  ) : (
+                    <div class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      {defaultStatTiles!.map((item) => (
+                        <div class={`rounded-lg border px-4 py-3 text-center backdrop-blur-sm ${t.isColoredBg ? 'border-brand-cream/20 bg-white/10' : 'border-brand-green/12 bg-white'}`}>
+                          <p class={`text-lg font-semibold ${t.isColoredBg ? 'text-brand-cream' : 'text-brand-green'}`}>{item.value ?? item.label}</p>
+                          <p class={`mt-1 text-[0.65rem] leading-snug ${t.isColoredBg ? 'text-brand-cream/75' : 'text-brand-ink/70'}`}>{item.label}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )
+            }
+          </div>
+        )
+      }
+
+      <div
+        class:list={[
+          'iw-section-col',
+          showMediaColumn ? 'md:col-span-8' : 'mx-auto w-full max-w-3xl md:col-span-12',
+          showMediaColumn && (copyFirst ? 'md:order-1' : 'md:order-2'),
+        ]}
+        data-preview-copy-col
+      >
+        {c.body?.trim() ? (
+          <div
+            class={`space-y-6 text-base leading-relaxed md:pt-2 ${t.isColoredBg ? 'text-brand-cream/[0.94]' : 'text-brand-ink/[0.88]'}`}
+            set:html={c.body}
+          />
+        ) : (
+          <p class={t.isColoredBg ? 'text-brand-cream/[0.94]' : 'text-brand-ink/[0.88]'}>
+            {lang === 'fr' ? 'Contenu à venir.' : 'Content coming soon.'}
+          </p>
+        )}
+
+        {secondaryLabel && !secondaryHref && (
+          <p class={`mt-8 rounded-2xl border border-brand-gold/40 bg-gradient-to-br from-brand-cream/[0.12] to-white/[0.04] px-6 py-5 text-[0.95rem] leading-relaxed shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-md ${t.isColoredBg ? 'text-brand-cream' : 'text-brand-ink/[0.88]'}`}>
+            {secondaryLabel}
+          </p>
+        )}
+
+        {(cta.primaryLabel || secondaryHref) && (
+          <div class="iw-btn-row mt-10">
+            {cta.primaryLabel && primaryHref && (
+              <a href={primaryHref} class={`iw-btn iw-btn--primary${t.onDarkBtn}`}>
+                {cta.primaryLabel}
+              </a>
+            )}
+            {secondaryHref && secondaryLabel && (
+              <a href={secondaryHref} class={`iw-btn iw-btn--secondary${t.onDarkBtn}`}>
+                {secondaryLabel}
+              </a>
+            )}
+          </div>
+        )}
+
+        {
+          !showMediaColumn && (
+            hasCmsStatItems ? (
+              <FoundationSectionItemsGrid
+                content={c}
+                sectionTheme={section.init.theme}
+                fallbackTheme={t.theme}
+                lang={lang}
+                maxItems={2}
+                gridColumns={2}
+                class="mt-10 max-w-lg"
+              />
+            ) : (
+              !sideImageLayout && (
+                <div class="mt-10 grid max-w-md grid-cols-2 gap-3 sm:max-w-lg">
+                  {defaultStatTiles!.map((item) => (
+                    <div class={`rounded-lg border px-4 py-3 text-center backdrop-blur-sm ${t.isColoredBg ? 'border-brand-cream/20 bg-white/10' : 'border-brand-green/12 bg-white'}`}>
+                      <p class={`text-lg font-semibold ${t.isColoredBg ? 'text-brand-cream' : 'text-brand-green'}`}>{item.value ?? item.label}</p>
+                      <p class={`mt-1 text-[0.65rem] leading-snug ${t.isColoredBg ? 'text-brand-cream/75' : 'text-brand-ink/70'}`}>{item.label}</p>
+                    </div>
+                  ))}
+                </div>
+              )
+            )
+          )
+        }
+      </div>
+    </div>
+
+    {
+      sideImageLayout && hasCmsStatItems && (
+        <footer class={`mt-16 border-t pt-8 sm:mt-20 sm:pt-10 ${t.isColoredBg ? 'border-white/15' : 'border-brand-green/10'}`}>
+          <FoundationSectionItemsGrid
+            content={c}
+            sectionTheme={section.init.theme}
+            fallbackTheme={t.theme}
+            lang={lang}
+          />
+        </footer>
+      )
+    }
+  </div>
+</section>

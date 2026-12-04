@@ -1,0 +1,353 @@
+---
+import type { SectionContentData } from '@lib/foundation/section-types.ts';
+import type { ResolvedSectionTheme } from '@lib/foundation/section-theme.ts';
+import { normalizeSectionTheme } from '@lib/foundation/section-theme.ts';
+import { parseFoundationSectionItems, type ResolvedSectionItem } from '@lib/foundation/section-items.ts';
+import {
+  resolveEffectiveGridColumns,
+  type ImageCardGridColumns,
+  type ImageCardStyle,
+} from '@lib/foundation/image-card.ts';
+import MaterialSymbol from '../icons/MaterialSymbol.astro';
+
+interface Props {
+  content: Pick<SectionContentData, 'items' | 'items_type' | 'items_standard_style' | 'items_standard_grid'>;
+  sectionTheme?: string | null;
+  fallbackTheme?: ResolvedSectionTheme;
+  lang: string;
+  class?: string;
+  maxItems?: number;
+  gridColumns?: ImageCardGridColumns;
+}
+
+const {
+  content,
+  sectionTheme,
+  fallbackTheme = 'light',
+  lang,
+  class: className,
+  maxItems,
+  gridColumns: gridColumnsOverride,
+} = Astro.props;
+
+const parsed = parseFoundationSectionItems(content, sectionTheme, { fallbackTheme });
+if (!parsed) {
+  return null;
+}
+
+const items = maxItems != null ? parsed.items.slice(0, maxItems) : parsed.items;
+const gridColumnsMax = gridColumnsOverride ?? parsed.gridColumnsMax;
+const gridColumns = resolveEffectiveGridColumns(gridColumnsMax, items.length);
+if (items.length === 0) {
+  return null;
+}
+
+const shellTheme = normalizeSectionTheme(sectionTheme, fallbackTheme);
+const bandStyle = parsed.bandStyle;
+const hasMixedItemThemes = items.some((item) => item.themeOverride);
+
+function tileAttrs(item: ResolvedSectionItem) {
+  return {
+    'data-item-style': item.itemStyle,
+    'data-stat-layout': item.layout,
+    'data-section-theme': item.itemTheme,
+    ...(item.themeOverride ? { 'data-theme-override': 'true' } : {}),
+  };
+}
+
+function linkLabel(item: ResolvedSectionItem): string {
+  return (
+    [item.value, item.label, item.title, item.body].filter(Boolean).join(' — ') ||
+    (lang === 'fr' ? 'En savoir plus' : 'Learn more')
+  );
+}
+
+function statIconSize(itemStyle: ImageCardStyle): number {
+  return itemStyle === '3' ? 28 : 22;
+}
+
+/** Style 2 card — title/body in card body; label becomes bottom-right tag. */
+function style2Fields(item: ResolvedSectionItem) {
+  const hasTitle = Boolean(item.title);
+  const hasBody = Boolean(item.body);
+  return {
+    statTitle: hasTitle ? item.title : '',
+    statTitleIsLead: hasTitle && !hasBody,
+    statBody: hasBody ? item.body : '',
+  };
+}
+
+function tileClasses(item: ResolvedSectionItem) {
+  return [
+    'iw-section-items__card',
+    'iw-image-card__stat',
+    item.href && 'iw-image-card__stat--linked',
+    bandStyle === '2' && Boolean(item.label?.trim()) && 'iw-section-items__card--has-tag',
+  ];
+}
+
+/** Logical card rows shared across a grid (placeholders keep row tracks aligned). */
+type CardRow = 'head' | 'lead' | 'title' | 'body' | 'divider' | 'foot' | 'tag' | 'value' | 'label';
+
+function resolveCardRows(style: ImageCardStyle, rows: ResolvedSectionItem[]): CardRow[] {
+  const hasIconOrValue = rows.some((row) => row.icon || row.value);
+  const hasTitle = rows.some((row) => row.title);
+  const hasBody = rows.some((row) => row.body);
+  const hasLabel = rows.some((row) => row.label);
+  const hasFoot = rows.some((row) => row.label || row.value);
+  const hasDivider =
+    hasFoot && rows.some((row) => row.icon || row.title || row.body);
+
+  if (style === '2') {
+    return [
+      hasIconOrValue && 'head',
+      hasTitle && 'title',
+      hasBody && 'body',
+      hasLabel && 'tag',
+    ].filter(Boolean) as CardRow[];
+  }
+
+  if (style === '1') {
+    return [
+      rows.some((row) => row.icon || row.title) && 'lead',
+      hasBody && 'body',
+      hasDivider && 'divider',
+      hasFoot && 'foot',
+    ].filter(Boolean) as CardRow[];
+  }
+
+  return [
+    rows.some((row) => row.value) && 'value',
+    rows.some((row) => row.icon || row.title) && 'lead',
+    hasBody && 'body',
+    hasLabel && 'label',
+  ].filter(Boolean) as CardRow[];
+}
+
+const cardRows = resolveCardRows(bandStyle, items);
+const subgridRows = cardRows.length;
+const useSubgrid = subgridRows > 0;
+---
+
+<div class:list={['iw-section-items', className]}>
+  <div
+    class:list={[
+      'iw-section-items__shell',
+      hasMixedItemThemes && 'iw-section-items__shell--mixed-themes',
+    ]}
+    data-section-theme={shellTheme}
+    data-items-band-style={bandStyle}
+  >
+    <div
+      class:list={[
+        'iw-section-items__grid',
+        'iw-image-card__stats',
+        useSubgrid && 'iw-section-items__grid--subgrid',
+      ]}
+      style={`--iw-stat-grid-cols: ${gridColumns};${useSubgrid ? ` --iw-subgrid-rows: ${subgridRows};` : ''}`}
+    >
+      {
+        items.map((item) => {
+          const attrs = tileAttrs(item);
+          const hasIcon = Boolean(item.icon);
+          const hasTitle = Boolean(item.title);
+          const hasBody = Boolean(item.body);
+          const hasLabel = Boolean(item.label);
+          const hasValue = Boolean(item.value);
+          const s2 = style2Fields(item);
+
+          const tileContent = useSubgrid ? (
+            <>
+              {cardRows.map((row) => {
+                if (row === 'head') {
+                  return hasIcon || hasValue ? (
+                    <div
+                      class:list={[
+                        'iw-image-card__stat-head',
+                        hasIcon && hasValue && 'iw-image-card__stat-head--split',
+                        !hasIcon && hasValue && 'iw-image-card__stat-head--value-end',
+                        hasIcon && !hasValue && 'iw-image-card__stat-head--icon-only',
+                      ]}
+                    >
+                      {hasIcon && (
+                        <span class="iw-image-card__stat-icon" aria-hidden="true">
+                          <MaterialSymbol name={item.icon!} size={statIconSize(item.itemStyle)} />
+                        </span>
+                      )}
+                      {hasValue && (
+                        <p class="iw-image-card__stat-value" title={item.value}>
+                          {item.value}
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <div class="iw-image-card__stat-head iw-section-items__stack-slot--placeholder" aria-hidden="true" />
+                  );
+                }
+
+                if (row === 'lead') {
+                  if (bandStyle === '3') {
+                    return hasIcon || hasTitle ? (
+                      <div class="iw-section-items__stack-head">
+                        {hasIcon && (
+                          <span class="iw-section-items__stack-icon iw-image-card__stat-icon" aria-hidden="true">
+                            <MaterialSymbol name={item.icon!} size={statIconSize(item.itemStyle)} />
+                          </span>
+                        )}
+                        {hasTitle && (
+                          <p class="iw-section-items__stack-title" title={item.title}>
+                            {item.title}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <div class="iw-section-items__stack-head iw-section-items__stack-slot--placeholder" aria-hidden="true" />
+                    );
+                  }
+
+                  return hasIcon || hasTitle ? (
+                    <div class="iw-section-items__lead">
+                      {hasIcon && (
+                        <span class="iw-image-card__stat-icon" aria-hidden="true">
+                          <MaterialSymbol name={item.icon!} size={statIconSize(item.itemStyle)} />
+                        </span>
+                      )}
+                      {hasTitle && (
+                        <p class="iw-section-items__title" title={item.title}>
+                          {item.title}
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <div class="iw-section-items__lead iw-section-items__stack-slot--placeholder" aria-hidden="true" />
+                  );
+                }
+
+                if (row === 'title') {
+                  return s2.statTitle ? (
+                    <p
+                      class:list={['iw-image-card__stat-title', s2.statTitleIsLead && 'iw-image-card__stat-title--lead']}
+                      title={s2.statTitle}
+                    >
+                      {s2.statTitle}
+                    </p>
+                  ) : (
+                    <p class="iw-image-card__stat-title iw-section-items__stack-slot--placeholder" aria-hidden="true" />
+                  );
+                }
+
+                if (row === 'body') {
+                  if (bandStyle === '3') {
+                    return hasBody ? (
+                      <p class="iw-section-items__stack-desc" title={item.body ?? undefined}>
+                        {item.body}
+                      </p>
+                    ) : (
+                      <div class="iw-section-items__stack-desc iw-section-items__stack-slot--placeholder" aria-hidden="true" />
+                    );
+                  }
+
+                  if (bandStyle === '2') {
+                    return s2.statBody ? (
+                      <p
+                        class:list={[
+                          'iw-image-card__stat-body',
+                          !hasIcon && !hasValue && !s2.statTitle && 'iw-image-card__stat-body--lead',
+                        ]}
+                        title={s2.statBody}
+                      >
+                        {s2.statBody}
+                      </p>
+                    ) : (
+                      <p class="iw-image-card__stat-body iw-section-items__stack-slot--placeholder" aria-hidden="true" />
+                    );
+                  }
+
+                  return hasBody ? (
+                    <p class="iw-section-items__desc" title={item.body ?? undefined}>
+                      {item.body}
+                    </p>
+                  ) : (
+                    <div class="iw-section-items__desc iw-section-items__stack-slot--placeholder" aria-hidden="true" />
+                  );
+                }
+
+                if (row === 'divider') {
+                  return (hasLabel || hasValue) && (hasIcon || hasTitle || hasBody) ? (
+                    <hr class="iw-section-items__divider" aria-hidden="true" />
+                  ) : (
+                    <hr class="iw-section-items__divider iw-section-items__stack-slot--placeholder" aria-hidden="true" />
+                  );
+                }
+
+                if (row === 'foot') {
+                  return hasLabel || hasValue ? (
+                    <div class="iw-section-items__foot">
+                      {hasLabel && (
+                        <p class="iw-section-items__label" title={item.label ?? undefined}>
+                          {item.label}
+                        </p>
+                      )}
+                      {hasValue && (
+                        <p class="iw-section-items__value" title={item.value}>
+                          {item.value}
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <div class="iw-section-items__foot iw-section-items__stack-slot--placeholder" aria-hidden="true" />
+                  );
+                }
+
+                if (row === 'tag') {
+                  return hasLabel ? (
+                    <footer class="iw-section-items__band2-foot">
+                      <span
+                        class="iw-section-items__band2-tag"
+                        title={item.label ?? undefined}
+                        aria-hidden={item.href ? 'true' : undefined}
+                      >
+                        {item.label}
+                      </span>
+                    </footer>
+                  ) : (
+                    <footer class="iw-section-items__band2-foot iw-section-items__stack-slot--placeholder" aria-hidden="true" />
+                  );
+                }
+
+                if (row === 'value') {
+                  return hasValue ? (
+                    <p class="iw-section-items__stack-value" title={item.value}>
+                      {item.value}
+                    </p>
+                  ) : (
+                    <div class="iw-section-items__stack-value iw-section-items__stack-slot--placeholder" aria-hidden="true" />
+                  );
+                }
+
+                return hasLabel ? (
+                  <p class="iw-section-items__stack-label" title={item.label ?? undefined}>
+                    {item.label}
+                  </p>
+                ) : (
+                  <div class="iw-section-items__stack-label iw-section-items__stack-slot--placeholder" aria-hidden="true" />
+                );
+              })}
+            </>
+          ) : null;
+
+          return item.href ? (
+            <div class:list={tileClasses(item)} {...attrs}>
+              <a href={item.href} class="iw-image-card__stat-link" aria-label={linkLabel(item)} />
+              {tileContent}
+            </div>
+          ) : (
+            <article class:list={tileClasses(item)} {...attrs}>
+              {tileContent}
+            </article>
+          );
+        })
+      }
+    </div>
+  </div>
+</div>

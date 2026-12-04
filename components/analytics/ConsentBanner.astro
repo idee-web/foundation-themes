@@ -1,0 +1,419 @@
+---
+/**
+ * CNIL-exempt audience measurement notice (Umami). Loads tracking by default on
+ * first visit unless the visitor opts out. Renders nothing when `UMAMI_ID` is unset.
+ *
+ * @remarks
+ * Stores preference in `localStorage` under `iw-consent`. Exposes
+ * `window.iwOpenCookiePreferences()` so the footer can re-open the notice.
+ */
+
+import { getNavFallbackHrefs, type NavFallbackHrefs } from '@lib/nav-fallback-hrefs.ts';
+import { getNodeMeta } from '@iwhwi/infrastructure/local/meta/index.ts';
+import { shortToFullLanguageCode } from '@lib/site-languages.ts';
+
+interface Props {
+  lang: string;
+  navFallback?: NavFallbackHrefs;
+}
+
+const { lang, navFallback: navFallbackProp } = Astro.props;
+
+const navFallback = navFallbackProp ?? (await getNavFallbackHrefs(lang));
+
+const umamiId = import.meta.env.UMAMI_ID || '';
+const umamiSrc =
+  import.meta.env.PUBLIC_UMAMI_SCRIPT_URL || 'https://analytics.idee-web.eu/script.js';
+const showBanner = Boolean(umamiId);
+
+const fullLang = await shortToFullLanguageCode(lang);
+const consentUi = (getNodeMeta(fullLang, 'init-consent.ui') ?? {}) as Record<string, unknown>;
+const consentBanner = (consentUi.banner ?? {}) as Record<string, unknown>;
+const consentButtons = (consentUi.buttons ?? {}) as Record<string, unknown>;
+const consentStatus = (consentUi.status ?? {}) as Record<string, unknown>;
+
+const consentText =
+  (typeof consentBanner.text === 'string' && consentBanner.text.trim()) ||
+  (lang === 'fr'
+    ? 'Ce site mesure son audience de manière anonyme via Umami (outil auto-hébergé en France). Vous pouvez vous opposer à cette mesure.'
+    : 'This site measures its audience anonymously via Umami (self-hosted analytics in France). You may opt out of this measurement.');
+const consentTitle =
+  (typeof consentBanner.title === 'string' && consentBanner.title.trim()) ||
+  (lang === 'fr' ? "Mesure d'audience" : 'Audience measurement');
+const consentLinkLabel =
+  (typeof consentBanner.linkLabel === 'string' && consentBanner.linkLabel.trim()) ||
+  (lang === 'fr' ? 'Politique de confidentialité' : 'Privacy policy');
+const consentContinueLabel =
+  (typeof consentButtons.continue === 'string' && consentButtons.continue.trim()) ||
+  (lang === 'fr' ? 'Continuer' : 'Continue');
+const consentOptOutLabel =
+  (typeof consentButtons.opt_out === 'string' && consentButtons.opt_out.trim()) ||
+  (lang === 'fr' ? "S'opposer à la mesure" : 'Opt out of measurement');
+
+const STATUS_FALLBACKS: Record<string, { active: string; opted_out: string }> = {
+  fr: {
+    active: "Mesure d'audience : active",
+    opted_out: "Mesure d'audience : désactivée",
+  },
+  en: {
+    active: 'Audience measurement: active',
+    opted_out: 'Audience measurement: disabled',
+  },
+};
+const statusFallback = STATUS_FALLBACKS[lang] || STATUS_FALLBACKS.fr;
+const statusActive =
+  (typeof consentStatus.active === 'string' && consentStatus.active.trim()) ||
+  statusFallback.active;
+const statusOptedOut =
+  (typeof consentStatus.opted_out === 'string' && consentStatus.opted_out.trim()) ||
+  statusFallback.opted_out;
+
+const privacyUrl = navFallback.privacy;
+---
+
+{
+  showBanner && (
+    <div
+      id="iw-cookie-banner"
+      hidden
+      tabindex="-1"
+      role="dialog"
+      aria-label={consentTitle}
+      aria-describedby="iw-cookie-banner-desc"
+      data-umami-id={umamiId}
+      data-umami-src={umamiSrc}
+      data-iw-status-active={statusActive}
+      data-iw-status-opted-out={statusOptedOut}
+    >
+      <p id="iw-cookie-banner-desc" class="iw-cookie-banner__text">
+        {consentText}{' '}
+        <a href={privacyUrl}>{consentLinkLabel}</a>.
+      </p>
+      <div class="iw-cookie-banner__actions">
+        <p
+          id="iw-cookie-status"
+          class="iw-cookie-banner__status"
+          role="status"
+          aria-live="polite"
+        >
+          {statusActive}
+        </p>
+        <div class="iw-cookie-banner__buttons">
+          <button id="iw-cookie-continue" type="button">{consentContinueLabel}</button>
+          <button id="iw-cookie-opt-out" type="button">{consentOptOutLabel}</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+<style is:inline>
+  :root {
+    --iw-cookie-offset: 0px;
+  }
+  body {
+    padding-bottom: var(--iw-cookie-offset);
+  }
+  #iw-cookie-banner {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 60;
+    background: rgba(16, 12, 24, 0.98);
+    color: #fff;
+    padding: 1rem 1.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.4);
+    font-size: 0.9rem;
+  }
+  .iw-cookie-banner__text {
+    margin: 0;
+    max-width: 640px;
+  }
+  .iw-cookie-banner__actions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.45rem;
+    flex-shrink: 0;
+  }
+  .iw-cookie-banner__status {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: #bae6fd;
+    text-align: end;
+    white-space: nowrap;
+  }
+  .iw-cookie-banner__status[data-iw-consent-state='active'] {
+    color: #a7f3d0;
+  }
+  .iw-cookie-banner__status[data-iw-consent-state='opted_out'] {
+    color: #fcd34d;
+  }
+  #iw-cookie-banner a {
+    color: #7dd3fc;
+    text-decoration: underline;
+  }
+  .iw-cookie-banner__buttons {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  #iw-cookie-banner button {
+    border-radius: 999px;
+    border: 0;
+    cursor: pointer;
+    font-weight: 600;
+    padding: 0.4rem 1rem;
+  }
+  #iw-cookie-continue {
+    background: #22c55e;
+    color: #022c22;
+  }
+  #iw-cookie-opt-out {
+    background: transparent;
+    color: #e5e7eb;
+    border: 1px solid rgba(148, 163, 184, 0.7);
+  }
+  #iw-cookie-continue[aria-pressed='true'] {
+    box-shadow: 0 0 0 2px #fff, 0 0 0 4px #22c55e;
+  }
+  #iw-cookie-opt-out[aria-pressed='true'] {
+    background: rgba(148, 163, 184, 0.2);
+    border-color: #e5e7eb;
+    color: #fff;
+  }
+  @media (max-width: 640px) {
+    #iw-cookie-banner {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .iw-cookie-banner__actions {
+      align-items: flex-start;
+      width: 100%;
+    }
+    .iw-cookie-banner__status {
+      text-align: start;
+    }
+    .iw-cookie-banner__buttons {
+      width: 100%;
+      justify-content: flex-start;
+    }
+  }
+</style>
+
+{
+  showBanner && (
+    <script is:inline>
+      (function () {
+        var STORAGE_KEY = 'iw-consent';
+        var NOTICE_ACK_KEY = 'noticeAcknowledged';
+
+        function getUmamiSrc(banner) {
+          return banner ? banner.getAttribute('data-umami-src') || '' : '';
+        }
+
+        function unloadUmami(banner) {
+          if (typeof window === 'undefined') return;
+          window.__iwUmamiLoaded = false;
+          var src = getUmamiSrc(banner);
+          if (!src) return;
+          var scripts = document.querySelectorAll('script[src="' + src + '"]');
+          for (var i = 0; i < scripts.length; i++) {
+            scripts[i].remove();
+          }
+        }
+
+        function loadUmami(banner) {
+          if (!banner) return;
+          var umamiId = banner.getAttribute('data-umami-id') || '';
+          var umamiSrc = getUmamiSrc(banner);
+          if (!umamiId || !umamiSrc) return;
+          if (typeof window === 'undefined') return;
+          if (window.__iwUmamiLoaded) return;
+          var h = location.hostname;
+          if (h === 'localhost' || h === '127.0.0.1') return;
+          window.__iwUmamiLoaded = true;
+          var s = document.createElement('script');
+          s.async = true;
+          s.defer = true;
+          s.src = umamiSrc;
+          s.setAttribute('data-website-id', umamiId);
+          (document.head || document.documentElement).appendChild(s);
+        }
+
+        function getConsent() {
+          try {
+            var raw = localStorage.getItem(STORAGE_KEY);
+            return raw ? JSON.parse(raw) : null;
+          } catch (e) {
+            return null;
+          }
+        }
+
+        function saveConsent(value) {
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
+          } catch (e) {}
+        }
+
+        function isOptedOut(consent) {
+          return consent && consent.analytics === false;
+        }
+
+        function isNoticeAcknowledged(consent) {
+          if (!consent) return false;
+          if (consent[NOTICE_ACK_KEY] === true) return true;
+          // Legacy opt-in: visitors who clicked Accept before CNIL notice mode
+          if (consent.analytics === true && consent[NOTICE_ACK_KEY] === undefined) return true;
+          return false;
+        }
+
+        function reportOptOutMetric() {
+          try {
+            if (typeof fetch !== 'function') return;
+            fetch('/api/consent-metrics', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'opt_out' }),
+              keepalive: true,
+            }).catch(function () {});
+          } catch (e) {}
+        }
+
+        function setBannerOffset(banner) {
+          if (!banner) return;
+          var bannerHeight = banner.offsetHeight || 0;
+          document.documentElement.style.setProperty(
+            '--iw-cookie-offset',
+            bannerHeight ? bannerHeight + 'px' : '0px',
+          );
+        }
+
+        function hideBanner(banner) {
+          if (!banner) return;
+          banner.hidden = true;
+          document.documentElement.style.setProperty('--iw-cookie-offset', '0px');
+        }
+
+        function updateBannerUi(banner) {
+          if (!banner) return;
+          var statusEl = document.getElementById('iw-cookie-status');
+          var continueBtn = document.getElementById('iw-cookie-continue');
+          var optOutBtn = document.getElementById('iw-cookie-opt-out');
+          var consent = getConsent();
+          var optedOut = isOptedOut(consent);
+          var state = optedOut ? 'opted_out' : 'active';
+          var statusText = optedOut
+            ? banner.getAttribute('data-iw-status-opted-out') || ''
+            : banner.getAttribute('data-iw-status-active') || '';
+
+          if (statusEl) {
+            statusEl.textContent = statusText;
+            statusEl.setAttribute('data-iw-consent-state', state);
+          }
+          if (continueBtn) {
+            continueBtn.setAttribute('aria-pressed', !optedOut ? 'true' : 'false');
+          }
+          if (optOutBtn) {
+            optOutBtn.setAttribute('aria-pressed', optedOut ? 'true' : 'false');
+          }
+        }
+
+        function showBanner(banner) {
+          if (!banner) return;
+          banner.hidden = false;
+          updateBannerUi(banner);
+          setBannerOffset(banner);
+        }
+
+        function applyTrackingPreference(banner) {
+          var consent = getConsent();
+          if (isOptedOut(consent)) {
+            unloadUmami(banner);
+            return;
+          }
+          loadUmami(banner);
+        }
+
+        function bindBannerActions(banner) {
+          var continueBtn = document.getElementById('iw-cookie-continue');
+          var optOutBtn = document.getElementById('iw-cookie-opt-out');
+          if (continueBtn) {
+            continueBtn.onclick = function () {
+              saveConsent({ analytics: true, noticeAcknowledged: true });
+              updateBannerUi(banner);
+              hideBanner(banner);
+              loadUmami(banner);
+            };
+          }
+          if (optOutBtn) {
+            optOutBtn.onclick = function () {
+              saveConsent({ analytics: false, noticeAcknowledged: true });
+              updateBannerUi(banner);
+              hideBanner(banner);
+              unloadUmami(banner);
+              reportOptOutMetric();
+            };
+          }
+        }
+
+        function initBanner(forceShow) {
+          var banner = document.getElementById('iw-cookie-banner');
+          if (!banner) return;
+          document.documentElement.style.setProperty('--iw-cookie-offset', '0px');
+          bindBannerActions(banner);
+
+          var consent = getConsent();
+          applyTrackingPreference(banner);
+
+          if (forceShow) {
+            showBanner(banner);
+            return;
+          }
+
+          if (isOptedOut(consent)) {
+            hideBanner(banner);
+            return;
+          }
+
+          if (isNoticeAcknowledged(consent)) {
+            hideBanner(banner);
+            return;
+          }
+
+          showBanner(banner);
+        }
+
+        window.iwOpenCookiePreferences = function () {
+          initBanner(true);
+          var banner = document.getElementById('iw-cookie-banner');
+          if (banner) banner.focus();
+        };
+
+        window.addEventListener('resize', function () {
+          var b = document.getElementById('iw-cookie-banner');
+          if (!b || b.hidden) return;
+          setBannerOffset(b);
+        });
+
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', function () {
+            initBanner(false);
+          });
+        } else {
+          initBanner(false);
+        }
+        document.addEventListener('astro:after-swap', function () {
+          initBanner(false);
+        });
+      })();
+    </script>
+  )
+}

@@ -1,0 +1,415 @@
+---
+import type { ResolvedSection } from '@lib/foundation/section-types.ts';
+import { getSectionThemeClasses, SECTION_THEME_BORDER, SECTION_THEME_SHELL } from '@lib/foundation/section-theme.ts';
+import SectionThemeBackdrop from './SectionThemeBackdrop.astro';
+import { getFormBySlug } from '@lib/iwhwi-services/forms-service.ts';
+import { getSiteSettings } from '@lib/iwhwi-services/site-settings-service.ts';
+import '@components/forms/form-fields.css';
+import CapFormProtection from '@components/forms/CapFormProtection.astro';
+import CapProtectionNotice from '@components/forms/CapProtectionNotice.astro';
+import SocialLinksBlock from '../social/SocialLinksBlock.astro';
+import { getCapWidgetApiEndpoint } from '@lib/cap-api-endpoint.ts';
+import { buildGdprConsentLinksHtml, loadContactFormUi } from '@lib/contact-form-ui.ts';
+import { getNavFallbackHrefs, type NavFallbackHrefs } from '@lib/nav-fallback-hrefs.ts';
+import { shortToFullLanguageCode } from '@lib/site-languages.ts';
+import TextField from '@components/forms/fields/TextField.astro';
+import TextareaField from '@components/forms/fields/TextareaField.astro';
+import CheckboxField from '@components/forms/fields/CheckboxField.astro';
+import SectionFoundationImage from './SectionFoundationImage.astro';
+
+interface Props {
+  section: ResolvedSection;
+  lang: string;
+  navFallback?: NavFallbackHrefs;
+}
+
+const { section, lang, navFallback: navFallbackProp } = Astro.props;
+const c = section.content;
+const t = getSectionThemeClasses(section.init.theme, 'light');
+const formSlug = c.form_slug?.trim() || 'contact';
+const fullLang = await shortToFullLanguageCode(lang);
+const formUi = loadContactFormUi(fullLang, lang);
+const navFallback = navFallbackProp ?? (await getNavFallbackHrefs(lang));
+const gdprConsentLinksHtml = buildGdprConsentLinksHtml(lang, navFallback.privacy, navFallback.legal);
+const [form, settings] = await Promise.all([getFormBySlug(formSlug, lang), getSiteSettings(lang)]);
+const title = c.title?.trim();
+const intro = c.subtitle?.trim();
+const anchor = section.init.anchor_id?.trim() || 'contact-form';
+const idPrefix = `form-${formSlug}`;
+const capApiEndpoint = getCapWidgetApiEndpoint();
+const capStatusId = `${idPrefix}-cap-status`;
+
+const socialVariant = t.isColoredBg ? 'dark' : 'light';
+const socialLinks = settings?.social
+  ? [
+      settings.social.linkedin_url,
+      settings.social.twitter_url,
+      settings.social.instagram_url,
+      settings.social.facebook_url,
+      settings.social.youtube_url,
+    ].some((url) => typeof url === 'string' && url.trim().length > 0)
+  : false;
+
+function inputTypeForField(type: string): 'email' | 'tel' | 'text' {
+  if (type === 'email') return 'email';
+  if (type === 'tel') return 'tel';
+  return 'text';
+}
+---
+
+<section
+  id={anchor}
+  class={`iw-contact-form ${SECTION_THEME_SHELL} ${SECTION_THEME_BORDER} px-6 py-10 sm:py-12 ${t.sectionBg}`}
+  data-visibility={section.init.visibility ?? 'always'}
+>
+  <SectionThemeBackdrop t={t} />
+
+  <div class="iw-contact-form__layout relative z-10 mx-auto max-w-5xl">
+    {
+      section.imageUrl && (
+        <figure class="iw-contact-form__visual m-0 overflow-hidden rounded-xl">
+          <SectionFoundationImage
+            src={section.imageUrl}
+            alt={c.image_alt?.trim() || (lang === 'fr' ? 'Illustration contact' : 'Contact illustration')}
+            position={section.init.image_position}
+            width={640}
+            height={400}
+            layout="banner"
+          />
+        </figure>
+      )
+    }
+
+    {(c.eyebrow?.trim() || title || intro) && (
+      <div class="iw-contact-form__intro">
+        {c.eyebrow?.trim() && (
+          <p class={`text-xs font-semibold uppercase tracking-[0.28em] mb-4 ${t.eyebrow}`}>{c.eyebrow}</p>
+        )}
+        {title && <h2 class={`text-2xl font-semibold tracking-tight sm:text-3xl ${t.heading}`}>{title}</h2>}
+        {intro && <p class={`${title ? 'mt-4' : ''} text-lg ${t.body}`}>{intro}</p>}
+      </div>
+    )}
+
+    <div class="iw-contact-form__main">
+      {
+        form && form.fields.length > 0 ? (
+          <form
+            id={`${idPrefix}-form`}
+            class="iw-dynamic-form iw-contact-form__panel"
+            method="post"
+            action={`/api/forms/${formSlug}/submit`}
+            aria-describedby={`${idPrefix}-required-legend`}
+            novalidate
+          >
+            <p id={`${idPrefix}-required-legend`} class="iw-dynamic-form__legend">
+              <span class="iw-dynamic-form__legend-mark" aria-hidden="true">*</span>
+              {formUi.requiredFieldsLegend}
+            </p>
+            <div
+              id={`${idPrefix}-error-summary`}
+              class="iw-dynamic-form__error-summary"
+              role="alert"
+              aria-live="assertive"
+              tabindex="-1"
+            />
+            <div class="iw-dynamic-form__grid">
+              {form.fields.map((field) => {
+                const controlId = `${idPrefix}-${field.name}`;
+                if (field.type === 'textarea') {
+                  return (
+                    <TextareaField
+                      name={field.name}
+                      id={controlId}
+                      label={field.label}
+                      placeholder={field.placeholder}
+                      required={field.required}
+                      rows={6}
+                    />
+                  );
+                }
+                if (field.type === 'checkbox') {
+                  return null;
+                }
+                return (
+                  <TextField
+                    name={field.name}
+                    id={controlId}
+                    label={field.label}
+                    placeholder={field.placeholder}
+                    type={inputTypeForField(field.type)}
+                    required={field.required}
+                    autocomplete={
+                      field.name === 'email'
+                        ? 'email'
+                        : field.name === 'phone'
+                          ? 'tel'
+                          : field.name === 'firstname'
+                            ? 'given-name'
+                            : field.name === 'lastname'
+                              ? 'family-name'
+                              : field.name === 'company'
+                                ? 'organization'
+                                : undefined
+                    }
+                  />
+                );
+              })}
+            </div>
+            <div class="iw-dynamic-form__consent">
+              <CheckboxField
+                name="gdpr_consent"
+                id={`${idPrefix}-gdpr-consent`}
+                label={formUi.gdprConsentLabel}
+                noteHtml={gdprConsentLinksHtml}
+                required={true}
+                showTopBorder={true}
+              />
+            </div>
+            <input type="hidden" name="form_language" value={lang} />
+            <CapFormProtection lang={lang} statusId={capStatusId} showNotice={false} />
+            <div class="iw-dynamic-form__actions">
+              <div
+                id={`${idPrefix}-form-status`}
+                class="iw-dynamic-form__status"
+                role="status"
+                aria-live="polite"
+                aria-atomic="true"
+                tabindex="-1"
+                hidden
+              />
+              <button type="submit" class="iw-btn iw-btn--primary iw-contact-form__submit">{formUi.submit}</button>
+              {c.body?.trim() && (
+                <div
+                  class={`iw-contact-form__privacy text-sm leading-relaxed ${t.muted}`}
+                  set:html={c.body}
+                />
+              )}
+              {capApiEndpoint && (
+                <CapProtectionNotice lang={lang} class="iw-contact-form__cap-notice" />
+              )}
+            </div>
+          </form>
+        ) : (
+          <p class={`italic ${t.muted}`}>{formUi.formNotConfigured}</p>
+        )
+      }
+    </div>
+
+    {socialLinks && settings?.social && (
+      <aside
+        class="iw-contact-form__aside"
+        aria-label={formUi.socialAsideAria}
+      >
+        <SocialLinksBlock
+          social={settings.social}
+          lang={lang}
+          variant={socialVariant}
+          heading={formUi.socialHeading}
+          listAria={formUi.socialListAria}
+        />
+      </aside>
+    )}
+  </div>
+</section>
+
+{
+  form && form.fields.length > 0 && (
+    <script define:vars={{ formSlug, idPrefix, formFields: form.fields, capApiEndpoint, formUi, gdprFieldName: 'gdpr_consent' }}>
+      const formEl = document.getElementById(`${idPrefix}-form`);
+      const statusEl = document.getElementById(`${idPrefix}-form-status`);
+      const summaryEl = document.getElementById(`${idPrefix}-error-summary`);
+      const capStatusEl = document.getElementById(`${idPrefix}-cap-status`);
+      const submitBtn = formEl?.querySelector('.iw-contact-form__submit');
+      if (!formEl || !statusEl || !summaryEl) return;
+
+      function getOrCreateCap(endpoint) {
+        const w = window;
+        if (!w.__iwCapClient) w.__iwCapClient = { ep: '', client: null };
+        const holder = w.__iwCapClient;
+        if (holder.client && holder.ep === endpoint) return holder.client;
+        holder.ep = endpoint;
+        holder.client = new w.Cap({ apiEndpoint: endpoint });
+        return holder.client;
+      }
+
+      const copy = {
+        sending: formUi.sending,
+        success: formUi.success,
+        fieldRequired: formUi.fieldRequired,
+        gdprRequired: formUi.gdprConsentRequired,
+        emailInvalid: formUi.emailInvalid,
+        summary: formUi.validationSummary,
+        serverError: formUi.serverError,
+        capVerifying: formUi.capVerifying,
+        capSolveFailed: formUi.capSolveFailed,
+      };
+
+      function clearFieldErrors() {
+        formEl.querySelectorAll('.iw-field').forEach((wrapper) => {
+          wrapper.classList.remove('iw-field--invalid');
+          const errorEl = wrapper.querySelector('.iw-field-error');
+          const control = wrapper.querySelector('.iw-input, .iw-checkbox-native');
+          if (errorEl instanceof HTMLElement) {
+            errorEl.textContent = '';
+            errorEl.classList.remove('active');
+          }
+          if (control instanceof HTMLElement) {
+            control.removeAttribute('aria-invalid');
+          }
+        });
+        summaryEl.textContent = '';
+        summaryEl.classList.remove('active');
+      }
+
+      function showFieldError(fieldName, message) {
+        const wrapper = formEl.querySelector(`.iw-field[data-field="${fieldName}"]`);
+        if (!(wrapper instanceof HTMLElement)) return;
+        const errorEl = wrapper.querySelector('.iw-field-error');
+        const control = wrapper.querySelector('.iw-input, .iw-checkbox-native');
+        wrapper.classList.add('iw-field--invalid');
+        if (errorEl instanceof HTMLElement) {
+          errorEl.textContent = message;
+          errorEl.classList.add('active');
+        }
+        if (control instanceof HTMLElement) {
+          control.setAttribute('aria-invalid', 'true');
+        }
+      }
+
+      function validateClient(fd, payload) {
+        const invalid = [];
+        for (const field of formFields) {
+          const raw = payload[field.name];
+          const value = typeof raw === 'string' ? raw.trim() : raw != null ? String(raw).trim() : '';
+          if (field.required && !value) {
+            invalid.push(field.name);
+            showFieldError(field.name, copy.fieldRequired);
+            continue;
+          }
+          if (field.type === 'email' && value && !value.includes('@')) {
+            invalid.push(field.name);
+            showFieldError(field.name, copy.emailInvalid);
+          }
+        }
+        const gdprChecked = fd.get(gdprFieldName) === 'on';
+        if (!gdprChecked) {
+          invalid.push(gdprFieldName);
+          showFieldError(gdprFieldName, copy.gdprRequired);
+        }
+        return invalid;
+      }
+
+      formEl.querySelectorAll('.iw-input, .iw-checkbox-native').forEach((control) => {
+        control.addEventListener('input', () => {
+          const wrapper = control.closest('.iw-field');
+          if (!(wrapper instanceof HTMLElement)) return;
+          wrapper.classList.remove('iw-field--invalid');
+          const errorEl = wrapper.querySelector('.iw-field-error');
+          if (errorEl instanceof HTMLElement) {
+            errorEl.textContent = '';
+            errorEl.classList.remove('active');
+          }
+          control.removeAttribute('aria-invalid');
+          if (!formEl.querySelector('.iw-field--invalid')) {
+            summaryEl.textContent = '';
+            summaryEl.classList.remove('active');
+          }
+        });
+      });
+
+      formEl.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        clearFieldErrors();
+        statusEl.hidden = true;
+        statusEl.classList.remove('iw-dynamic-form__status--error');
+
+        const fd = new FormData(formEl);
+        const payload = Object.fromEntries(fd.entries());
+        payload.gdpr_consent = fd.get(gdprFieldName) === 'on';
+
+        const clientInvalid = validateClient(fd, payload);
+        if (clientInvalid.length > 0) {
+          summaryEl.textContent = copy.summary;
+          summaryEl.classList.add('active');
+          const firstControl = formEl.querySelector(
+            `.iw-field[data-field="${clientInvalid[0]}"] .iw-input, .iw-field[data-field="${clientInvalid[0]}"] .iw-checkbox-native`,
+          );
+          if (firstControl instanceof HTMLElement) firstControl.focus();
+          requestAnimationFrame(() => summaryEl.focus());
+          return;
+        }
+
+        statusEl.hidden = false;
+        statusEl.textContent = copy.sending;
+        if (submitBtn instanceof HTMLButtonElement) submitBtn.disabled = true;
+
+        try {
+          let capToken = null;
+          if (capApiEndpoint) {
+            if (capStatusEl) capStatusEl.textContent = copy.capVerifying;
+            if (typeof window.Cap !== 'function') {
+              throw new Error(copy.capSolveFailed);
+            }
+            const capClient = getOrCreateCap(capApiEndpoint);
+            const solved = await capClient.solve();
+            if (capStatusEl) capStatusEl.textContent = '';
+            if (!solved || solved.success !== true || !solved.token) {
+              throw new Error(copy.capSolveFailed);
+            }
+            capToken = solved.token;
+          }
+
+          payload.cap_token = capToken;
+
+          const res = await fetch(`/api/forms/${formSlug}/submit`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.ok) {
+            statusEl.textContent = data.message || copy.success;
+            formEl.reset();
+            try {
+              if (capApiEndpoint && window.__iwCapClient?.client?.reset) {
+                window.__iwCapClient.client.reset();
+              }
+            } catch {
+              /* noop */
+            }
+          } else {
+            const invalidFields = Array.isArray(data.fields) ? data.fields : [];
+            for (const fieldName of invalidFields) {
+              showFieldError(
+                fieldName,
+                fieldName === gdprFieldName ? copy.gdprRequired : copy.fieldRequired,
+              );
+            }
+            if (invalidFields.length > 0) {
+              summaryEl.textContent = data.message || copy.summary;
+              summaryEl.classList.add('active');
+              const firstControl = formEl.querySelector(
+                `.iw-field[data-field="${invalidFields[0]}"] .iw-input, .iw-field[data-field="${invalidFields[0]}"] .iw-checkbox-native`,
+              );
+              if (firstControl instanceof HTMLElement) firstControl.focus();
+              requestAnimationFrame(() => summaryEl.focus());
+            } else {
+              statusEl.classList.add('iw-dynamic-form__status--error');
+              statusEl.textContent = data.message || copy.serverError;
+            }
+          }
+        } catch (err) {
+          if (capStatusEl) capStatusEl.textContent = '';
+          statusEl.classList.add('iw-dynamic-form__status--error');
+          statusEl.textContent =
+            err instanceof Error && err.message ? err.message : copy.serverError;
+        } finally {
+          if (submitBtn instanceof HTMLButtonElement) submitBtn.disabled = false;
+        }
+        if (!summaryEl.classList.contains('active')) {
+          requestAnimationFrame(() => statusEl.focus());
+        }
+      });
+    </script>
+  )
+}

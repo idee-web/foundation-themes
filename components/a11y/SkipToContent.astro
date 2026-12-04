@@ -1,0 +1,25 @@
+---
+/**
+ * Skip link: first focusable element in page flow, visible on keyboard focus
+ * (WCAG 2.4.1 / RGAA). Target lives in `MainContentSkipTarget.astro` and is
+ * placed inside `<main>` after ancillary regions (breadcrumb strip) so the
+ * next Tab keystroke reaches the primary content.
+ */
+interface Props {
+  /** Short site language code (fr, en, de, es, it). */
+  lang: string;
+}
+
+const { lang } = Astro.props;
+
+const labels: Record<string, string> = {
+  fr: 'Aller au contenu principal',
+  en: 'Skip to main content',
+  de: 'Zum Hauptinhalt springen',
+  es: 'Ir al contenido principal',
+  it: 'Vai al contenuto principale',
+};
+const label = labels[lang] ?? labels.fr;
+---
+
+<a class="skip-to-content" href="#main-content">{label}</a>

@@ -1,0 +1,313 @@
+---
+import { getDefaultMenuLayoutByKey, getMenuByKey, type MenuItemLink } from '@lib/iwhwi-services/menu-service.ts';
+import SocialLinksBlock from './social/SocialLinksBlock.astro';
+import { getNodeMeta } from '@iwhwi/infrastructure/local/meta/index.ts';
+import { shortToFullLanguageCode } from '@lib/site-languages.ts';
+import type { SiteSettings } from '@lib/iwhwi-services/site-settings-service.ts';
+import {
+  SITE_BRAND_LOGO_DARK_FALLBACK,
+  versionedCmsAssetProxyUrl,
+} from '@lib/cms-asset-proxy.ts';
+interface Props {
+  lang: string;
+  siteSettings?: SiteSettings | null;
+}
+
+const { lang, siteSettings = null } = Astro.props;
+
+const [footerNav, footerContactNav, fullLang, footerLayout] = await Promise.all([
+  getMenuByKey('footer_menu', lang),
+  getMenuByKey('footer_menu_bis', lang),
+  shortToFullLanguageCode(lang),
+  getDefaultMenuLayoutByKey('footer_menu'),
+]);
+const settings = siteSettings;
+const homeUi = (getNodeMeta(fullLang, 'init-home.ui') ?? {}) as Record<string, unknown>;
+const contactUi = (getNodeMeta(fullLang, 'init-contact.ui') ?? {}) as Record<string, unknown>;
+const consentUi = (getNodeMeta(fullLang, 'init-consent.ui') ?? {}) as Record<string, unknown>;
+const contactSocial = (contactUi.social ?? {}) as Record<string, unknown>;
+
+const siteName =
+  settings?.brand_name?.trim() ||
+  (typeof process !== 'undefined' && process.env.PUBLIC_SITE_NAME?.trim()) ||
+  'Delphine Rieutord Communication';
+const copyright = settings?.brand.footer_copyright?.trim() || `\u00a9 ${new Date().getFullYear()} ${siteName}`;
+const tagline = settings?.brand.tagline?.trim() || '';
+const brandDescription = settings?.footer?.legal_intro?.trim() || '';
+const consentButtons = (consentUi.buttons ?? {}) as Record<string, unknown>;
+const manageLabel =
+  (typeof consentButtons.manage === 'string' && consentButtons.manage.trim()) ||
+  (lang === 'fr' ? 'Gérer mes préférences cookies' : 'Manage cookie preferences');
+
+const logoDarkSrc =
+  versionedCmsAssetProxyUrl(settings?.media.brand_logo_dark) ?? SITE_BRAND_LOGO_DARK_FALLBACK;
+
+const legalHeading =
+  (typeof homeUi.footer_legal_heading === 'string' && homeUi.footer_legal_heading.trim()) ||
+  (lang === 'fr' ? 'Liens légaux' : 'Legal links');
+const contactHeading =
+  (typeof homeUi.footer_contact === 'string' && homeUi.footer_contact.trim()) ||
+  (lang === 'fr' ? 'Contact' : 'Contact');
+const socialHeading =
+  (typeof contactSocial.heading === 'string' && contactSocial.heading.trim()) ||
+  (lang === 'fr' ? 'Retrouvez-moi en ligne' : 'Find me online');
+const footerNavAria =
+  (typeof homeUi.footer_nav_aria === 'string' && homeUi.footer_nav_aria.trim()) ||
+  (lang === 'fr' ? 'Liens du pied de page' : 'Footer links');
+const socialListAria =
+  (typeof contactSocial.list_aria === 'string' && contactSocial.list_aria.trim()) ||
+  (lang === 'fr' ? 'Réseaux sociaux' : 'Social networks');
+
+const footerColHeadingClass =
+  'iw-site-footer__heading m-0 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-brand-gold';
+
+/** Drops mail and phone links; those are handled via site settings or the contact block. */
+function isFooterMenuLink(item: MenuItemLink): boolean {
+  const href = item.href.trim();
+  if (!href || href.startsWith('mailto:') || href.startsWith('tel:')) return false;
+  return true;
+}
+
+function isInternalFooterLink(item: MenuItemLink): boolean {
+  const href = item.href.trim();
+  if (!isFooterMenuLink(item)) return false;
+  if (/^https?:\/\//i.test(href)) return false;
+  return href.startsWith('/');
+}
+
+function isExternalFooterLink(item: MenuItemLink): boolean {
+  return /^https?:\/\//i.test(item.href.trim());
+}
+
+function footerLinkTarget(item: MenuItemLink): '_blank' | undefined {
+  if (item.openInNewTab || isExternalFooterLink(item)) return '_blank';
+  return undefined;
+}
+
+function footerLinkRel(item: MenuItemLink): string | undefined {
+  return footerLinkTarget(item) === '_blank' ? 'noopener noreferrer' : undefined;
+}
+
+const footerColumns =
+  footerLayout?.variant === 'footer_columns'
+    ? footerNav.filter((item) => item.children.length > 0)
+    : [];
+const menuLinks = footerNav.filter(isFooterMenuLink);
+const legalLinks = [...menuLinks.filter(isInternalFooterLink), ...menuLinks.filter(isExternalFooterLink)];
+const contactLinks = footerContactNav.filter(isFooterMenuLink);
+const social = settings?.social ?? {};
+const contactPhone = settings?.contact.phone?.trim() || '';
+const contactEmail = settings?.contact.email?.trim() || '';
+const contactAddress = settings?.contact.address?.trim() || '';
+const hasNap = Boolean(contactPhone || contactEmail || contactAddress);
+const showContactBlock = contactLinks.length > 0 || hasNap;
+---
+
+
+<footer
+  class="iw-site-footer border-t border-brand-green/20 bg-brand-green px-4 py-12 text-brand-cream/85 sm:px-6 sm:py-14"
+  data-menu-variant={footerLayout?.variant ?? 'horizontal'}
+>
+  <div class="mx-auto max-w-6xl">
+    <div class="iw-site-footer__main grid gap-10 lg:grid-cols-3 lg:gap-0 lg:items-start">
+      {
+        footerColumns.length > 0 && (
+          <div class="iw-site-footer__columns lg:col-span-3 mb-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+            {footerColumns.map((column) => (
+              <div>
+                <p class={footerColHeadingClass}>{column.label}</p>
+                <ul class="m-0 mt-5 list-none space-y-3 p-0 text-sm">
+                  {column.children.filter(isFooterMenuLink).map((item) => (
+                    <li>
+                      <a
+                        href={item.href}
+                        target={footerLinkTarget(item)}
+                        rel={footerLinkRel(item)}
+                        class="text-brand-cream/90 no-underline transition hover:text-white"
+                      >
+                        {item.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        )
+      }
+
+      <div class="iw-site-footer__brand lg:pr-10">
+        <img
+          src={logoDarkSrc}
+          alt={siteName}
+          width="1177"
+          height="176"
+          class="h-10 w-auto opacity-95 sm:h-11"
+          loading="lazy"
+          decoding="async"
+        />
+        {tagline && (
+          <p class="mt-5 max-w-60 text-base font-medium leading-snug text-brand-cream/95">{tagline}</p>
+        )}
+        {brandDescription && (
+          <p class="mt-4 max-w-72 text-[0.8125rem] leading-relaxed text-brand-cream/72">{brandDescription}</p>
+        )}
+      </div>
+
+      <div class="iw-site-footer__legal lg:border-l lg:border-white/15 lg:px-10">
+        <p class={footerColHeadingClass}>{legalHeading}</p>
+        {
+          legalLinks.length > 0 ? (
+            <nav class="mt-5" aria-label={footerNavAria}>
+              <ul class="m-0 list-none space-y-3 p-0 text-sm">
+                {legalLinks.map((item) => (
+                  <li>
+                    <a
+                      href={item.href}
+                      target={footerLinkTarget(item)}
+                      rel={footerLinkRel(item)}
+                      class="iw-site-footer__legal-link group inline-flex items-center gap-2.5 text-brand-cream/90 no-underline transition hover:text-white"
+                    >
+                      <svg
+                        class="h-3 w-3 shrink-0 text-brand-cream/75 transition group-hover:text-white"
+                        viewBox="0 0 12 12"
+                        fill="currentColor"
+                        aria-hidden="true"
+                        focusable="false"
+                      >
+                        <path d="M4.2 2 9 6l-4.8 4V2Z" />
+                      </svg>
+                      <span>{item.label}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ) : null
+        }
+      </div>
+
+      <div class="iw-site-footer__aside lg:border-l lg:border-white/15 lg:pl-10">
+        <SocialLinksBlock
+          social={social}
+          lang={lang}
+          variant="dark"
+          layout="footer-rings"
+          heading={socialHeading}
+          listAria={socialListAria}
+          headingClass={footerColHeadingClass}
+          bodyClass="mt-5"
+          class="iw-social-block--footer-mockup"
+        />
+
+        {
+          showContactBlock ? (
+            <div class="iw-site-footer__contact mt-8">
+              <p class={footerColHeadingClass}>{contactHeading}</p>
+              <div class="mt-5 space-y-3 text-sm">
+                {
+                  contactLinks.map((item) => (
+                    <a
+                      href={item.href}
+                      target={footerLinkTarget(item)}
+                      rel={footerLinkRel(item)}
+                      class="group inline-flex items-center gap-2.5 text-brand-cream/90 no-underline transition hover:text-white"
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.75"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        class="shrink-0 text-brand-cream/75 transition group-hover:text-white"
+                        aria-hidden="true"
+                        focusable="false"
+                      >
+                        <rect x="2" y="4" width="20" height="16" rx="2" />
+                        <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                      </svg>
+                      <span>{item.label}</span>
+                    </a>
+                  ))
+                }
+                {
+                  contactPhone ? (
+                    <p class="m-0">
+                      <a
+                        href={`tel:${contactPhone.replace(/\s+/g, '')}`}
+                        class="text-brand-cream/90 no-underline transition hover:text-white"
+                      >
+                        {contactPhone}
+                      </a>
+                    </p>
+                  ) : null
+                }
+                {
+                  contactEmail ? (
+                    <p class="m-0">
+                      <a
+                        href={`mailto:${contactEmail}`}
+                        class="text-brand-cream/90 no-underline transition hover:text-white"
+                      >
+                        {contactEmail}
+                      </a>
+                    </p>
+                  ) : null
+                }
+                {
+                  contactAddress ? (
+                    <address class="m-0 not-italic leading-relaxed text-brand-cream/72 whitespace-pre-line">
+                      {contactAddress}
+                    </address>
+                  ) : null
+                }
+              </div>
+            </div>
+          ) : null
+        }
+      </div>
+    </div>
+  </div>
+
+  <div class="mx-auto mt-10 max-w-6xl border-t border-white/10 pt-6 sm:mt-12 sm:pt-7">
+    <div class="flex flex-col items-center gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <p class="m-0 text-center text-xs leading-snug tracking-wide text-brand-cream/55 sm:text-left">
+        {copyright}
+      </p>
+      <button
+        type="button"
+        onclick="if (typeof window.iwOpenCookiePreferences === 'function') window.iwOpenCookiePreferences();"
+        class="iw-site-footer__cookie-btn m-0 inline-flex cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-xs leading-snug text-brand-cream/55 transition hover:text-brand-cream/85"
+      >
+        <svg
+          class="h-4 w-4 shrink-0"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path d="M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5" />
+          <path d="M8.5 8.5v.01M15.5 9.5v.01M12 12.5v.01" />
+        </svg>
+        <span class="underline underline-offset-2">{manageLabel}</span>
+      </button>
+    </div>
+  </div>
+</footer>
+
+<style>
+  .iw-site-footer__cookie-btn:focus-visible {
+    outline: 2px solid var(--iw-focus-contrast, #f9f7f2);
+    outline-offset: 3px;
+    box-shadow: 0 0 0 4px var(--iw-focus, #1a3026);
+    border-radius: 0.25rem;
+  }
+</style>

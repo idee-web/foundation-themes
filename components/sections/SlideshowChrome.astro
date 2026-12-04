@@ -1,0 +1,1479 @@
+---
+import {
+  buildSlideshowCssDeclarations,
+  resolveActiveSlideLayerUrls,
+  type ParsedSlide,
+  type SlideshowStageOptions,
+} from '@lib/foundation/section-slider.ts';
+
+interface Props {
+  sectionId: string;
+  anchor?: string;
+  visibility?: string | null;
+  title: string;
+  slides: ParsedSlide[];
+  ctaHref: string | null;
+  defaultCtaLabel?: string | null;
+  demoHref: string | null;
+  demoLabel?: string | null;
+  lang: string;
+  isPageHeading?: boolean;
+  stageOptions?: SlideshowStageOptions | null;
+}
+
+const {
+  sectionId,
+  anchor,
+  visibility,
+  title,
+  slides,
+  ctaHref,
+  defaultCtaLabel,
+  demoHref,
+  demoLabel,
+  lang,
+  isPageHeading = true,
+  stageOptions = null,
+} = Astro.props;
+
+const isFr = lang === 'fr';
+const headingId = `slider-heading-${sectionId}`;
+const HeadingTag = isPageHeading ? 'h1' : 'h2';
+const SloganTag = isPageHeading ? 'h2' : 'h3';
+const resolvedDemoLabel =
+  demoLabel?.trim() || (isFr ? 'Explorer la démo interactive' : 'Explore the live demo');
+const fallbackCtaLabel =
+  defaultCtaLabel?.trim() || (isFr ? 'Prendre rendez-vous' : 'Book a meeting');
+const previousLabel = isFr ? 'Composition précédente' : 'Previous composition';
+const nextLabel = isFr ? 'Composition suivante' : 'Next composition';
+const pauseLabel = isFr ? 'Pause' : 'Pause';
+const playLabel = isFr ? 'Lecture' : 'Play';
+const pauseAriaLabel = isFr ? 'Pause du diaporama' : 'Pause slideshow';
+const playAriaLabel = isFr ? 'Lecture du diaporama' : 'Play slideshow';
+const tabsLabel = isFr ? "Choisir une composition d'offre" : 'Choose an offer composition';
+const controlsLabel = isFr ? 'Commandes du diaporama' : 'Slideshow controls';
+const EMPTY_PIXEL = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+const SLIDE_SIZES = '(min-width: 1024px) 580px, 92vw';
+const BG_SIZES = '100vw';
+const safeSliderId = sectionId.replace(/[^a-zA-Z0-9_-]/g, '');
+const activeLayers = resolveActiveSlideLayerUrls(stageOptions, null);
+const stageCss = buildSlideshowCssDeclarations(stageOptions);
+
+function resolveSlideSrcset(slide: ParsedSlide): string | undefined {
+  const srcset = slide.imageSrcset?.trim();
+  return srcset || undefined;
+}
+---
+
+{stageCss && <Fragment set:html={`<style>.iw-slider.iw-slider[data-slider-id="${safeSliderId}"]{${stageCss}}</style>`} />}
+
+<section
+  id={anchor}
+  class="iw-slider"
+  data-iw-slider
+  data-slider-id={safeSliderId}
+  data-slide-style={activeLayers.style}
+  data-visibility={visibility ?? 'always'}
+  aria-roledescription="carousel"
+  aria-labelledby={title ? headingId : undefined}
+  aria-label={!title ? tabsLabel : undefined}
+>
+  <div class="iw-slider__backdrop" aria-hidden="true">
+    {activeLayers.bgImageUrl && (
+      <img
+        class="iw-slider__bg-media"
+        src={activeLayers.bgImageUrl}
+        srcset={activeLayers.bgImageSrcset ?? undefined}
+        sizes={activeLayers.bgImageSrcset ? BG_SIZES : undefined}
+        alt=""
+        width="1600"
+        height="900"
+        loading="lazy"
+        decoding="async"
+      />
+    )}
+    <span class="iw-slider__orb iw-slider__orb--purple"></span>
+    <span class="iw-slider__orb iw-slider__orb--coral"></span>
+    <span class="iw-slider__grid-mesh"></span>
+    <span class="iw-slider__beam"></span>
+  </div>
+
+  <div class="iw-slider__shell">
+    {
+      (title || slides.length > 1) && (
+        <header class="iw-slider__topbar">
+          {title ? (
+            <div class="iw-slider__headline-wrap">
+              <HeadingTag id={headingId} class="iw-slider__h1">
+                {title}
+              </HeadingTag>
+            </div>
+          ) : (
+            <div></div>
+          )}
+
+          {slides.length > 1 && (
+            <div class="iw-slider__controls" role="group" aria-label={controlsLabel}>
+              <span class="iw-slider__counter" aria-hidden="true">
+                <strong data-slider-current>01</strong>
+                <span>/ {String(slides.length).padStart(2, '0')}</span>
+              </span>
+              <button
+                type="button"
+                class="iw-slider__icon-btn"
+                data-slider-prev
+                aria-label={previousLabel}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                  <path d="m15 18-6-6 6-6" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="iw-slider__icon-btn"
+                data-slider-next
+                aria-label={nextLabel}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                  <path d="m9 18 6-6-6-6" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="iw-slider__pause-btn"
+                data-slider-pause
+                aria-pressed="false"
+                aria-label={pauseAriaLabel}
+                data-label-pause={pauseLabel}
+                data-label-play={playLabel}
+                data-aria-pause={pauseAriaLabel}
+                data-aria-play={playAriaLabel}
+              >
+                <span class="iw-slider__pause-dot" aria-hidden="true"></span>
+                <span data-slider-pause-text>{pauseLabel}</span>
+              </button>
+            </div>
+          )}
+        </header>
+      )
+    }
+
+    {
+      slides.length > 1 && (
+        <div class="iw-slider__rail" role="group" aria-label={tabsLabel}>
+          {slides.map((slide, index) => {
+            const num = String(index + 1).padStart(2, '0');
+            const shortName = slide.tabLabel || slide.slogan;
+            return (
+              <button
+                type="button"
+                class="iw-slider__pill"
+                data-slider-dot={index}
+                aria-current={index === 0 ? 'true' : undefined}
+              >
+                <span class="iw-slider__pill-num" aria-hidden="true">{num}</span>
+                {shortName && (
+                  <span class="iw-slider__pill-label">
+                    {shortName}
+                  </span>
+                )}
+                {slide.price && <span class="iw-sr-only">{` - ${slide.price}`}</span>}
+                <span class="iw-slider__pill-progress" aria-hidden="true"></span>
+              </button>
+            );
+          })}
+        </div>
+      )
+    }
+
+    {
+      slides.length > 0 && (
+        <div class="iw-slider__stage" data-slider-stage>
+          {slides.map((slide, index) => {
+            const slideId = `${headingId}-slide-${index}`;
+            const label = slide.ctaLabel || fallbackCtaLabel;
+            const isFirst = index === 0;
+            const srcset = resolveSlideSrcset(slide);
+            const slideName = slide.tabLabel || slide.slogan;
+            return (
+              <article
+                id={slideId}
+                class:list={['iw-slider__slide', isFirst && 'is-active']}
+                data-slide
+                data-slide-index={index}
+                aria-hidden={isFirst ? undefined : 'true'}
+                inert={isFirst ? undefined : true}
+                aria-roledescription="slide"
+                aria-label={
+                  isFr
+                    ? `Composition ${index + 1} sur ${slides.length}${slideName ? ` : ${slideName}` : ''}`
+                    : `Composition ${index + 1} of ${slides.length}${slideName ? `: ${slideName}` : ''}`
+                }
+              >
+                <div class="iw-slider__copy">
+                  {slide.kicker && (
+                    <p class="iw-slider__kicker iw-anim-item" style="--stagger: 0ms">
+                      <span class="iw-slider__kicker-dot" aria-hidden="true"></span>
+                      <span>{slide.kicker}</span>
+                    </p>
+                  )}
+
+                  {slide.slogan && (
+                    <SloganTag class="iw-slider__slogan iw-anim-item" style="--stagger: 65ms">
+                      {slide.slogan}
+                    </SloganTag>
+                  )}
+
+                  {slide.lead && (
+                    <p class="iw-slider__lead iw-anim-item" style="--stagger: 130ms">
+                      {slide.lead}
+                    </p>
+                  )}
+
+                  {slide.highlights.length > 0 && (
+                    <ul class="iw-slider__highlights" role="list">
+                      {slide.highlights.map((item, hIdx) => (
+                        <li
+                          class="iw-slider__highlight iw-anim-item"
+                          style={`--stagger: ${185 + hIdx * 50}ms`}
+                        >
+                          <span class="iw-slider__check" aria-hidden="true">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                              <path d="M20 6 9 17l-5-5" />
+                            </svg>
+                          </span>
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  {(slide.price || slide.priceNote) && (
+                    <div class="iw-slider__price-bar iw-anim-item" style="--stagger: 340ms">
+                      {slide.price && <span class="iw-slider__price">{slide.price}</span>}
+                      {slide.priceNote && (
+                        <span class="iw-slider__price-note">{slide.priceNote}</span>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {slide.imageSrc && (
+                  <div class="iw-slider__visual">
+                    <div class="iw-slider__visual-halo" aria-hidden="true"></div>
+                    <div class="iw-slider__visual-frame">
+                      <div class="iw-slider__visual-stack">
+                        {activeLayers.floorImageUrl && (
+                          <img
+                            class="iw-slider__floor"
+                            src={activeLayers.floorImageUrl}
+                            srcset={activeLayers.floorImageSrcset ?? undefined}
+                            sizes={activeLayers.floorImageSrcset ? SLIDE_SIZES : undefined}
+                            alt=""
+                            width="1280"
+                            height="1000"
+                            aria-hidden="true"
+                            decoding="async"
+                          />
+                        )}
+                        {activeLayers.decorImageUrl && (
+                          <img
+                            class="iw-slider__decor"
+                            src={activeLayers.decorImageUrl}
+                            srcset={activeLayers.decorImageSrcset ?? undefined}
+                            sizes={activeLayers.decorImageSrcset ? SLIDE_SIZES : undefined}
+                            alt=""
+                            width="1280"
+                            height="1000"
+                            aria-hidden="true"
+                            decoding="async"
+                          />
+                        )}
+                        <img
+                          class="iw-slider__img"
+                          src={isFirst ? slide.imageSrc : EMPTY_PIXEL}
+                          srcset={isFirst ? srcset : undefined}
+                          sizes={isFirst && srcset ? SLIDE_SIZES : undefined}
+                          data-slide-src={isFirst ? undefined : slide.imageSrc}
+                          data-slide-srcset={isFirst ? undefined : srcset}
+                          data-slide-sizes={isFirst ? undefined : SLIDE_SIZES}
+                          alt={slide.alt || slide.slogan}
+                          width="1280"
+                          height="1000"
+                          loading={isFirst ? 'eager' : 'lazy'}
+                          fetchpriority={isFirst && isPageHeading ? 'high' : 'low'}
+                          decoding={isFirst && isPageHeading ? 'sync' : 'async'}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {(ctaHref || demoHref) && (
+                  <div class="iw-slider__actions iw-anim-item" style="--stagger: 390ms">
+                    {ctaHref && (
+                      <a class="iw-btn iw-btn--accent iw-slider__cta-primary" href={ctaHref}>
+                        <span>{label}</span>
+                        <svg class="shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                          <path d="M5 12h14" />
+                          <path d="m12 5 7 7-7 7" />
+                        </svg>
+                      </a>
+                    )}
+                    {demoHref && (
+                      <a
+                        class="iw-slider__cta-demo"
+                        href={demoHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <span>{resolvedDemoLabel}</span>
+                        <svg class="shrink-0" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                          <path d="M7 17 17 7" />
+                          <path d="M7 7h10v10" />
+                        </svg>
+                      </a>
+                    )}
+                  </div>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      )
+    }
+
+    <p class="iw-sr-only" data-slider-status aria-live="polite" aria-atomic="true"></p>
+  </div>
+</section>
+
+<style>
+  .iw-slider {
+    --slider-duration: 8000ms;
+    --mx: 0;
+    --my: 0;
+    --iw-slide-glow-1: #7e2b97;
+    --iw-slide-glow-2: #ff6141;
+    --iw-slide-bg-base: linear-gradient(180deg, #0b0a16 0%, #0e0d1b 52%, #131126 100%);
+    position: relative;
+    overflow: hidden;
+    background:
+      radial-gradient(
+        1100px 640px at 78% 48%,
+        color-mix(in srgb, var(--iw-slide-glow-1) 34%, transparent),
+        transparent 68%
+      ),
+      radial-gradient(
+        760px 480px at 84% 76%,
+        color-mix(in srgb, var(--iw-slide-glow-2) 19%, transparent),
+        transparent 64%
+      ),
+      radial-gradient(
+        820px 520px at 14% 18%,
+        color-mix(in srgb, var(--iw-slide-glow-1) 20%, transparent),
+        transparent 65%
+      ),
+      var(--iw-slide-bg-base);
+    color: #f4f4fa;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  /* Atmospheric background layers */
+  .iw-slider__backdrop {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  .iw-slider__bg-media {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.34;
+    mix-blend-mode: screen;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .iw-slider__grid-mesh {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+    background-size: 56px 56px;
+    mask-image: radial-gradient(ellipse 80% 75% at 62% 50%, #000 25%, transparent 80%);
+  }
+
+  .iw-slider__orb {
+    position: absolute;
+    border-radius: 999px;
+    filter: blur(72px);
+    opacity: 0.55;
+    will-change: transform;
+  }
+
+  .iw-slider__orb--purple {
+    width: 34rem;
+    height: 34rem;
+    right: -6rem;
+    top: 4rem;
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--iw-slide-glow-1) 65%, transparent),
+      transparent 70%
+    );
+  }
+
+  .iw-slider__orb--coral {
+    width: 26rem;
+    height: 26rem;
+    right: 12%;
+    bottom: -5rem;
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--iw-slide-glow-2) 42%, transparent),
+      transparent 70%
+    );
+  }
+
+  .iw-slider[data-has-switched='true'] .iw-slider__orb--purple {
+    animation: iw-orb-drift 14s ease-in-out infinite alternate;
+  }
+
+  .iw-slider[data-has-switched='true'] .iw-slider__orb--coral {
+    animation: iw-orb-drift 11s ease-in-out infinite alternate-reverse;
+  }
+
+  .iw-slider__beam {
+    position: absolute;
+    top: -12%;
+    left: 42%;
+    width: 1px;
+    height: 130%;
+    background: linear-gradient(
+      180deg,
+      transparent 0%,
+      color-mix(in srgb, var(--iw-slide-glow-1) 42%, transparent) 35%,
+      color-mix(in srgb, var(--iw-slide-glow-2) 35%, transparent) 68%,
+      transparent 100%
+    );
+    transform: rotate(22deg);
+    opacity: 0.45;
+  }
+
+  .iw-slider__shell {
+    position: relative;
+    z-index: 2;
+    max-width: 84rem;
+    margin-inline: auto;
+    padding: 1.35rem 1.25rem 2.25rem;
+  }
+
+  @media (min-width: 640px) {
+    .iw-slider__shell {
+      padding: 1.6rem 2rem 2.6rem;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .iw-slider__shell {
+      padding: 1.75rem 2.5rem 2.85rem;
+    }
+  }
+
+  /* Top bar: Heading + Controls */
+  .iw-slider__topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+    padding-bottom: 0.9rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  /* Beat @layer base h1/h2 { color: var(--color-brand-green) } so headings are crisp white */
+  .iw-slider .iw-slider__h1 {
+    margin: 0;
+    color: #ffffff;
+    font-size: clamp(1.25rem, 2vw, 1.625rem);
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+  }
+
+  .iw-slider__controls {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .iw-slider__counter {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.25rem;
+    margin-right: 0.35rem;
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    color: rgba(244, 244, 250, 0.65);
+  }
+
+  .iw-slider__counter strong {
+    font-size: 1rem;
+    font-weight: 600;
+    color: #ff7a5c;
+  }
+
+  .iw-slider__icon-btn,
+  .iw-slider__pause-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.5rem;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.06);
+    backdrop-filter: blur(10px);
+    color: #ffffff;
+    cursor: pointer;
+    transition:
+      background-color 0.2s ease,
+      border-color 0.2s ease,
+      transform 0.18s ease;
+  }
+
+  .iw-slider__icon-btn {
+    width: 2.5rem;
+    padding: 0;
+  }
+
+  .iw-slider__pause-btn {
+    gap: 0.45rem;
+    padding: 0 0.9rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .iw-slider__pause-dot {
+    width: 0.48rem;
+    height: 0.48rem;
+    border-radius: 999px;
+    background: #34d399;
+    box-shadow: 0 0 8px rgba(52, 211, 153, 0.8);
+    transition: background-color 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .iw-slider__pause-btn[aria-pressed='true'] .iw-slider__pause-dot {
+    background: #ff7a5c;
+    box-shadow: 0 0 8px rgba(255, 122, 92, 0.75);
+  }
+
+  .iw-slider__icon-btn:hover,
+  .iw-slider__pause-btn:hover {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 122, 92, 0.65);
+    transform: translateY(-1px);
+  }
+
+  /* Composition selector rail — single sleek horizontal track without native scrollbar clutter */
+  .iw-slider__rail {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 0.45rem;
+    overflow-x: auto;
+    padding: 0.85rem 0.2rem 0.35rem;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .iw-slider__rail::-webkit-scrollbar {
+    display: none;
+  }
+
+  .iw-slider__pill {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex: 0 0 auto;
+    min-height: 2.35rem;
+    padding: 0.38rem 0.82rem;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.045);
+    color: rgba(244, 244, 250, 0.78);
+    font-size: 0.78rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      color 0.22s ease,
+      border-color 0.22s ease,
+      background-color 0.22s ease,
+      box-shadow 0.22s ease;
+  }
+
+  .iw-slider__pill:hover {
+    color: #ffffff;
+    border-color: rgba(255, 255, 255, 0.34);
+    background: rgba(255, 255, 255, 0.1);
+  }
+
+  .iw-slider__pill-num {
+    font-size: 0.68rem;
+    font-variant-numeric: tabular-nums;
+    color: rgba(255, 122, 92, 0.9);
+  }
+
+  .iw-slider__pill[aria-current='true'] {
+    color: #ffffff;
+    border-color: rgba(255, 97, 65, 0.85);
+    background: linear-gradient(
+      135deg,
+      rgba(126, 43, 151, 0.55) 0%,
+      rgba(193, 59, 46, 0.48) 100%
+    );
+    box-shadow:
+      0 0 0 1px rgba(255, 97, 65, 0.25),
+      0 10px 26px -10px rgba(255, 97, 65, 0.55);
+  }
+
+  .iw-slider__pill[aria-current='true'] .iw-slider__pill-num {
+    color: #ffd0c5;
+  }
+
+  .iw-slider__pill-progress {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 2px;
+    width: 100%;
+    background: linear-gradient(90deg, #c084fc, #ff6141);
+    transform-origin: left center;
+    transform: scaleX(0);
+    opacity: 0;
+  }
+
+  .iw-slider[data-playing='true'] .iw-slider__pill[aria-current='true'] .iw-slider__pill-progress {
+    opacity: 1;
+    animation: iw-pill-progress var(--slider-duration) linear forwards;
+  }
+
+  /* Stacked single-slot stage: zero layout jump, smooth crossfade + 3D depth */
+  .iw-slider__stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 1.1rem;
+  }
+
+  @media (min-width: 1024px) {
+    .iw-slider__stage {
+      margin-top: 1.25rem;
+    }
+  }
+
+  .iw-slider__slide {
+    grid-area: 1 / 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'visual'
+      'copy'
+      'actions';
+    align-items: center;
+    gap: 1.5rem;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translate3d(0, 14px, 0) scale(0.985);
+    transition:
+      opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+      transform 0.62s cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 0.62s;
+  }
+
+  @media (min-width: 1024px) {
+    .iw-slider__slide {
+      grid-template-columns: minmax(0, 1.03fr) minmax(0, 1.07fr);
+      grid-template-rows: minmax(0, 1fr) auto;
+      grid-template-areas:
+        'copy visual'
+        'copy actions';
+      column-gap: 2.5rem;
+      row-gap: 0.4rem;
+    }
+  }
+
+  .iw-slider__slide.is-active {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translate3d(0, 0, 0) scale(1);
+    transition:
+      opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+      transform 0.62s cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 0s;
+    z-index: 2;
+  }
+
+  .iw-slider__slide.is-leaving-prev {
+    transform: translate3d(-28px, 0, 0) scale(0.98);
+  }
+
+  .iw-slider__slide.is-leaving-next {
+    transform: translate3d(28px, 0, 0) scale(0.98);
+  }
+
+  /* Copy column */
+  .iw-slider__copy {
+    grid-area: copy;
+    align-self: center;
+    min-width: 0;
+  }
+
+  .iw-slider__kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin: 0 0 1rem;
+    padding: 0.38rem 0.88rem;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 122, 92, 0.42);
+    background: linear-gradient(
+      90deg,
+      rgba(193, 59, 46, 0.24) 0%,
+      rgba(126, 43, 151, 0.24) 100%
+    );
+    color: #ffb4a4;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .iw-slider__kicker-dot {
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 999px;
+    background: #ff6141;
+    box-shadow: 0 0 10px #ff6141;
+  }
+
+  /* Beat global h2/h3 { color: var(--color-brand-green) } with explicit bright white */
+  .iw-slider .iw-slider__slogan {
+    margin: 0;
+    color: #ffffff;
+    font-size: clamp(1.65rem, 2.7vw, 2.45rem);
+    font-weight: 600;
+    line-height: 1.14;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+
+  .iw-slider__lead {
+    margin: 0.9rem 0 0;
+    max-width: 40rem;
+    color: rgba(244, 244, 250, 0.88);
+    font-size: clamp(0.95rem, 1.08vw, 1.05rem);
+    line-height: 1.58;
+  }
+
+  /* Capability highlights 2x2 glass grid on sm+ */
+  .iw-slider__highlights {
+    display: grid;
+    gap: 0.55rem;
+    margin: 1.1rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  @media (min-width: 640px) {
+    .iw-slider__highlights {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .iw-slider__highlight {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    padding: 0.55rem 0.75rem;
+    border-radius: 0.75rem;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.045);
+    backdrop-filter: blur(8px);
+    color: rgba(248, 248, 252, 0.94);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+  }
+
+  .iw-slider__check {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin-top: 0.05rem;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #7e2b97, #ff6141);
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(255, 97, 65, 0.35);
+  }
+
+  /* Spacious price showcase on the left column: detail systematically stacked below price */
+  .iw-slider__price-bar {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.55rem;
+    margin-top: 1.35rem;
+    padding-top: 1.2rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .iw-slider__price {
+    font-size: clamp(1.9rem, 2.85vw, 2.5rem);
+    font-weight: 600;
+    line-height: 1.08;
+    letter-spacing: -0.025em;
+    color: #ffffff;
+    text-shadow: 0 4px 28px rgba(255, 97, 65, 0.22);
+  }
+
+  .iw-slider__price-note {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    max-width: 100%;
+    padding: 0.34rem 0.9rem;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 122, 92, 0.45);
+    background: rgba(255, 97, 65, 0.16);
+    color: #ffc6ba;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  /* Dual-CTA bar anchored under the 3D illustration on desktop */
+  .iw-slider__actions {
+    grid-area: actions;
+    position: relative;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+
+  .iw-slider__actions svg {
+    flex-shrink: 0;
+  }
+
+  @media (min-width: 560px) {
+    .iw-slider__actions {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .iw-slider__actions {
+      flex-direction: row;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: stretch;
+      gap: 0.55rem;
+      margin-top: -0.5rem;
+      padding: 0.55rem;
+      width: 100%;
+      max-width: 25.5rem;
+      justify-self: center;
+      border-radius: 0.95rem;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(14, 13, 27, 0.58);
+      backdrop-filter: blur(14px);
+      box-shadow: 0 20px 44px -18px rgba(0, 0, 0, 0.65);
+    }
+
+    .iw-slider__actions > a {
+      flex: 1 1 13.5rem;
+      justify-content: center;
+      text-align: center;
+    }
+  }
+
+  @media (min-width: 1280px) {
+    .iw-slider__actions {
+      width: fit-content;
+      max-width: 100%;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.55rem 0.65rem;
+    }
+
+    .iw-slider__actions > a {
+      flex: 1 0 auto;
+    }
+  }
+
+  .iw-slider .iw-slider__cta-primary {
+    min-height: 2.95rem;
+    padding: 0.78rem 1.2rem;
+    font-size: 0.765rem;
+    letter-spacing: 0.075em;
+    box-shadow:
+      0 14px 32px -10px rgba(255, 97, 65, 0.55),
+      0 0 0 1px rgba(255, 255, 255, 0.14) inset;
+  }
+
+  .iw-slider__cta-demo {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 2.95rem;
+    max-width: 100%;
+    padding: 0.78rem 1.12rem;
+    border-radius: var(--radius-btn, 0.625rem);
+    border: 1px solid rgba(255, 255, 255, 0.26);
+    background: rgba(255, 255, 255, 0.06);
+    color: #ffffff;
+    font-size: 0.765rem;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-align: center;
+    white-space: normal;
+    text-decoration: none;
+    transition:
+      background-color 0.2s ease,
+      border-color 0.2s ease,
+      transform 0.18s ease;
+  }
+
+  @media (min-width: 560px) {
+    .iw-slider__cta-demo {
+      white-space: nowrap;
+    }
+  }
+
+  .iw-slider__cta-demo:hover {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.5);
+    transform: translateY(-1px);
+  }
+
+  /* Right column: large 3D perspective stage */
+  .iw-slider__visual {
+    grid-area: visual;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 18rem;
+    perspective: 1200px;
+  }
+
+  @media (min-width: 640px) {
+    .iw-slider__visual {
+      min-height: 23rem;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .iw-slider__visual {
+      min-height: 26rem;
+    }
+  }
+
+  .iw-slider__visual-halo {
+    position: absolute;
+    inset: 6% 4%;
+    border-radius: 999px;
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--iw-slide-glow-1) 42%, transparent) 0%,
+      color-mix(in srgb, var(--iw-slide-glow-2) 22%, transparent) 44%,
+      transparent 72%
+    );
+    filter: blur(34px);
+    pointer-events: none;
+    transition: transform 0.7s ease, opacity 0.7s ease;
+  }
+
+  .iw-slider__visual-frame {
+    position: relative;
+    width: 100%;
+    max-width: 44rem;
+    transform-style: preserve-3d;
+    transform:
+      rotateY(calc(var(--mx) * 5deg))
+      rotateX(calc(var(--my) * -4deg));
+    transition: transform 0.25s ease-out;
+  }
+
+  .iw-slider[data-has-switched='true'] .iw-slider__slide.is-active .iw-slider__visual-frame {
+    animation: iw-visual-float 6.5s ease-in-out infinite;
+  }
+
+  .iw-slider__visual-stack {
+    position: relative;
+    width: 100%;
+    transform: scale(0.93) translate3d(22px, 10px, 0);
+    transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .iw-slider__slide.is-active .iw-slider__visual-stack {
+    transform: scale(1.03) translate3d(0, 0, 0);
+  }
+
+  .iw-slider__floor {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    user-select: none;
+    opacity: 0.3;
+    transform-origin: center center;
+  }
+
+  .iw-slider[data-has-switched='true'] .iw-slider__slide.is-active .iw-slider__floor {
+    animation: iw-floor-scale 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .iw-slider__decor {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    user-select: none;
+    opacity: 0.5;
+    transform-origin: center center;
+    transform: translate3d(calc(var(--mx) * -9px), calc(var(--my) * -6px), 0);
+    transition: transform 0.35s ease-out;
+  }
+
+  .iw-slider__img {
+    position: relative;
+    z-index: 2;
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 29rem;
+    object-fit: contain;
+    filter: drop-shadow(0 28px 48px rgba(7, 6, 16, 0.72));
+  }
+
+  /* Staggered text entrance when switching slides (kept opacity:1 on initial SSR slide for instant LCP) */
+  .iw-slider[data-has-switched='true'] .iw-slider__slide.is-active .iw-anim-item {
+    animation: iw-stagger-up 0.62s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: var(--stagger, 0ms);
+  }
+
+  /* Accessible high-contrast focus ring on night background (WCAG 2.4.7 / 1.4.11) */
+  .iw-slider button:focus-visible,
+  .iw-slider a:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 5px rgba(193, 59, 46, 0.85);
+  }
+
+  @keyframes iw-stagger-up {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 18px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  @keyframes iw-floor-scale {
+    from {
+      transform: scale(0.94);
+    }
+    to {
+      transform: scale(1);
+    }
+  }
+
+  @keyframes iw-visual-float {
+    0%,
+    100% {
+      translate: 0 0;
+    }
+    50% {
+      translate: 0 -10px;
+    }
+  }
+
+  @keyframes iw-pill-progress {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  @keyframes iw-orb-drift {
+    from {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    to {
+      transform: translate3d(-24px, 18px, 0) scale(1.08);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .iw-slider__slide,
+    .iw-slider__img,
+    .iw-slider__visual-stack,
+    .iw-slider__visual-frame,
+    .iw-slider__icon-btn,
+    .iw-slider__pause-btn,
+    .iw-slider__pill,
+    .iw-slider__cta-demo {
+      transition: none !important;
+      animation: none !important;
+    }
+
+    .iw-slider__orb--purple,
+    .iw-slider__orb--coral,
+    .iw-slider[data-playing='true'] .iw-slider__pill[aria-current='true'] .iw-slider__pill-progress,
+    .iw-slider[data-has-switched='true'] .iw-slider__slide.is-active .iw-anim-item,
+    .iw-slider[data-has-switched='true'] .iw-slider__slide.is-active .iw-slider__floor {
+      animation: none !important;
+    }
+  }
+</style>
+
+<script>
+  const INTERVAL_MS = 8000;
+  let lastInputWasKeyboard = false;
+  let modalityBound = false;
+
+  // A mouse click focuses the control it hits. That focus must not be treated as
+  // keyboard focus, or autoplay stays stopped after the pointer leaves.
+  function bindInputModality(): void {
+    if (modalityBound) return;
+    modalityBound = true;
+    document.addEventListener(
+      'keydown',
+      (event) => {
+        if (event.metaKey || event.altKey || event.ctrlKey) return;
+        lastInputWasKeyboard = true;
+      },
+      true,
+    );
+    const markPointer = (): void => {
+      lastInputWasKeyboard = false;
+    };
+    document.addEventListener('pointerdown', markPointer, true);
+    document.addEventListener('mousedown', markPointer, true);
+  }
+
+  function bootSlider(root: HTMLElement): void {
+    if (root.dataset.sliderBooted === 'true') return;
+    root.dataset.sliderBooted = 'true';
+
+    const slides = [...root.querySelectorAll<HTMLElement>('[data-slide]')];
+    if (slides.length < 2) return;
+
+    const dots = [...root.querySelectorAll<HTMLButtonElement>('[data-slider-dot]')];
+    const rail = root.querySelector<HTMLElement>('.iw-slider__rail');
+    const pauseButton = root.querySelector<HTMLButtonElement>('[data-slider-pause]');
+    const pauseText = root.querySelector<HTMLElement>('[data-slider-pause-text]');
+    const currentCounter = root.querySelector<HTMLElement>('[data-slider-current]');
+    const status = root.querySelector<HTMLElement>('[data-slider-status]');
+    const stage = root.querySelector<HTMLElement>('[data-slider-stage]');
+
+    let index = 0;
+    let timer = 0;
+    let pausedByUser = false;
+    let pointerInside = false;
+    let focusInside = false;
+    const motionOk = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    bindInputModality();
+    root.style.setProperty('--slider-duration', `${INTERVAL_MS}ms`);
+
+    const syncPlayingState = (): void => {
+      const playing = motionOk && !pausedByUser && !pointerInside && !focusInside && timer !== 0;
+      root.dataset.playing = playing ? 'true' : 'false';
+    };
+
+    const stop = (): void => {
+      if (timer) {
+        window.clearTimeout(timer);
+        timer = 0;
+      }
+      syncPlayingState();
+    };
+
+    const restartProgressBar = (dot: HTMLButtonElement | undefined): void => {
+      const bar = dot?.querySelector<HTMLElement>('.iw-slider__pill-progress');
+      if (!bar) return;
+      bar.style.animation = 'none';
+      void bar.offsetWidth;
+      bar.style.animation = '';
+    };
+
+    const start = (force = false): void => {
+      if (!motionOk || pausedByUser) {
+        syncPlayingState();
+        return;
+      }
+      if (!force && (pointerInside || focusInside || timer)) {
+        syncPlayingState();
+        return;
+      }
+      if (timer) {
+        window.clearTimeout(timer);
+        timer = 0;
+      }
+      timer = window.setTimeout(() => {
+        timer = 0;
+        show(index + 1, false, 1);
+      }, INTERVAL_MS);
+      syncPlayingState();
+      if (root.dataset.hasSwitched === 'true') {
+        restartProgressBar(dots[index]);
+      }
+    };
+
+    const ensureSlideImage = (idx: number): void => {
+      const targetSlide = slides[(idx + slides.length) % slides.length];
+      const img = targetSlide?.querySelector<HTMLImageElement>('img[data-slide-src]');
+      if (!img) return;
+      const realSrc = img.dataset.slideSrc;
+      const realSrcset = img.dataset.slideSrcset;
+      const realSizes = img.dataset.slideSizes;
+      if (realSizes) img.sizes = realSizes;
+      if (realSrcset) img.srcset = realSrcset;
+      if (realSrc) img.src = realSrc;
+      delete img.dataset.slideSrc;
+      delete img.dataset.slideSrcset;
+      delete img.dataset.slideSizes;
+    };
+
+    const show = (next: number, announce: boolean, directionHint = 1): void => {
+      const target = (next + slides.length) % slides.length;
+      if (target === index) return;
+
+      ensureSlideImage(target);
+      ensureSlideImage(target + 1);
+
+      const prevIndex = index;
+      index = target;
+      root.dataset.hasSwitched = 'true';
+
+      slides.forEach((slide, slideIndex) => {
+        const active = slideIndex === index;
+        const wasPrev = slideIndex === prevIndex;
+
+        slide.classList.remove('is-leaving-prev', 'is-leaving-next');
+        if (active) {
+          slide.classList.add('is-active');
+          slide.removeAttribute('aria-hidden');
+          slide.removeAttribute('inert');
+        } else {
+          slide.classList.remove('is-active');
+          if (wasPrev) {
+            slide.classList.add(directionHint >= 0 ? 'is-leaving-prev' : 'is-leaving-next');
+          }
+          slide.setAttribute('aria-hidden', 'true');
+          slide.setAttribute('inert', '');
+        }
+
+        const dot = dots[slideIndex];
+        if (dot) {
+          if (active) {
+            dot.setAttribute('aria-current', 'true');
+            restartProgressBar(dot);
+            if (rail) {
+              const targetScroll = dot.offsetLeft - rail.clientWidth / 2 + dot.clientWidth / 2;
+              rail.scrollTo({ left: Math.max(0, targetScroll), behavior: motionOk ? 'smooth' : 'auto' });
+            }
+          } else {
+            dot.removeAttribute('aria-current');
+          }
+        }
+      });
+
+      if (currentCounter) {
+        currentCounter.textContent = String(index + 1).padStart(2, '0');
+      }
+
+      if (announce && status) {
+        const slogan = slides[index]?.querySelector('.iw-slider__slogan')?.textContent?.trim() ?? '';
+        status.textContent = slogan;
+      }
+
+      if (timer) {
+        window.clearTimeout(timer);
+        timer = 0;
+      }
+      start();
+    };
+
+    const setPaused = (paused: boolean): void => {
+      pausedByUser = paused;
+      if (pauseButton) {
+        pauseButton.setAttribute('aria-pressed', paused ? 'true' : 'false');
+        pauseButton.setAttribute(
+          'aria-label',
+          paused
+            ? pauseButton.dataset.ariaPlay || 'Play'
+            : pauseButton.dataset.ariaPause || 'Pause',
+        );
+      }
+      if (pauseText && pauseButton) {
+        pauseText.textContent = paused
+          ? pauseButton.dataset.labelPlay || 'Play'
+          : pauseButton.dataset.labelPause || 'Pause';
+      }
+      if (paused) {
+        stop();
+        return;
+      }
+      // Lecture is an explicit resume. The pointer and the button focus stay
+      // where the click left them, so those temporary holds must not block it.
+      pointerInside = false;
+      focusInside = false;
+      start(true);
+    };
+
+    const resumeAfterPointerNav = (): void => {
+      if (pausedByUser || lastInputWasKeyboard) return;
+      pointerInside = false;
+      focusInside = false;
+      start(true);
+    };
+
+    root.querySelector('[data-slider-prev]')?.addEventListener('click', () => {
+      show(index - 1, true, -1);
+      resumeAfterPointerNav();
+    });
+    root.querySelector('[data-slider-next]')?.addEventListener('click', () => {
+      show(index + 1, true, 1);
+      resumeAfterPointerNav();
+    });
+    pauseButton?.addEventListener('click', () => setPaused(!pausedByUser));
+
+    dots.forEach((dot) => {
+      dot.addEventListener('click', () => {
+        const target = Number(dot.dataset.sliderDot);
+        if (Number.isInteger(target)) {
+          show(target, true, target >= index ? 1 : -1);
+          resumeAfterPointerNav();
+        }
+      });
+    });
+
+    root.addEventListener('keydown', (event) => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      const target = event.target;
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
+      event.preventDefault();
+      focusInside = true;
+      if (event.key === 'ArrowRight') show(index + 1, true, 1);
+      else show(index - 1, true, -1);
+    });
+
+    root.addEventListener('mouseenter', () => {
+      pointerInside = true;
+      ensureSlideImage(index + 1);
+      stop();
+    });
+    root.addEventListener('mouseleave', () => {
+      pointerInside = false;
+      root.style.setProperty('--mx', '0');
+      root.style.setProperty('--my', '0');
+      start();
+    });
+    root.addEventListener('focusin', () => {
+      if (!lastInputWasKeyboard) {
+        if (!focusInside) return;
+        focusInside = false;
+        start();
+        return;
+      }
+      focusInside = true;
+      stop();
+    });
+    root.addEventListener('focusout', (event) => {
+      const next = event.relatedTarget;
+      if (next instanceof Node && root.contains(next)) return;
+      focusInside = false;
+      start();
+    });
+
+    if (motionOk && stage) {
+      stage.addEventListener('pointermove', (event) => {
+        const rect = stage.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+        const nx = ((event.clientX - rect.left) / rect.width - 0.5) * 2;
+        const ny = ((event.clientY - rect.top) / rect.height - 0.5) * 2;
+        root.style.setProperty('--mx', nx.toFixed(3));
+        root.style.setProperty('--my', ny.toFixed(3));
+      });
+    }
+
+    let touchStartX = 0;
+    let touchStartY = 0;
+    stage?.addEventListener(
+      'touchstart',
+      (event) => {
+        const touch = event.touches[0];
+        if (!touch) return;
+        touchStartX = touch.clientX;
+        touchStartY = touch.clientY;
+      },
+      { passive: true },
+    );
+    stage?.addEventListener(
+      'touchend',
+      (event) => {
+        const touch = event.changedTouches[0];
+        if (!touch) return;
+        const dx = touch.clientX - touchStartX;
+        const dy = touch.clientY - touchStartY;
+        if (Math.abs(dx) > 44 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          if (dx < 0) show(index + 1, true, 1);
+          else show(index - 1, true, -1);
+          resumeAfterPointerNav();
+        }
+      },
+      { passive: true },
+    );
+
+    const isCompactViewport = window.matchMedia('(max-width: 767px)').matches;
+    if (motionOk && !isCompactViewport) {
+      start();
+    } else {
+      setPaused(true);
+    }
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-iw-slider]').forEach(bootSlider);
+</script>

@@ -1,0 +1,71 @@
+---
+import HeaderNavAnchor from './HeaderNavAnchor.astro';
+import HeaderNavList from './HeaderNavList.astro';
+import { headerNavCopy } from '@lib/header-nav.ts';
+import { canCascadeOpen } from '@lib/menu/children-display.ts';
+import type { MenuItemLink } from '@lib/iwhwi-services/menu-service.ts';
+
+interface Props {
+  parent: MenuItemLink;
+  depth: number;
+  lang: string;
+  pathname: string;
+  search: string;
+}
+
+const { parent, depth, lang, pathname, search } = Astro.props;
+const copy = headerNavCopy(lang);
+---
+
+<div class="iw-header-nav-cascade" data-cascade>
+  <ul class="iw-header-nav-cascade-rail m-0 list-none p-0">
+    {
+      parent.children.map((child) => {
+        const childDepth = depth + 1;
+        const openable = canCascadeOpen(child, childDepth);
+        const boxId = `header-cascade-${child.id}`;
+        return (
+          <li class="iw-header-nav-cascade-row" data-cascade-row>
+            <HeaderNavAnchor item={child} pathname={pathname} search={search} class="iw-header-nav-cascade-link" />
+            {openable ? (
+              <button
+                type="button"
+                class="iw-header-nav-cascade-trigger"
+                aria-expanded="false"
+                aria-controls={boxId}
+                aria-label={`${child.label}, ${copy.submenu}`}
+                data-cascade-trigger
+              >
+                <span class="iw-header-cascade-chevron material-symbols-outlined text-base" aria-hidden="true">
+                  chevron_right
+                </span>
+              </button>
+            ) : (
+              child.children.length > 0 && (
+                <HeaderNavList parent={child} lang={lang} pathname={pathname} search={search} />
+              )
+            )}
+          </li>
+        );
+      })
+    }
+  </ul>
+  {
+    parent.children.map((child) => {
+      const childDepth = depth + 1;
+      if (!canCascadeOpen(child, childDepth)) return null;
+      const boxId = `header-cascade-${child.id}`;
+      return (
+        <div id={boxId} class="iw-header-nav-cascade-box" hidden data-cascade-panel>
+          <Astro.self
+            parent={child}
+            depth={childDepth}
+            lang={lang}
+            pathname={pathname}
+            search={search}
+          />
+        </div>
+      );
+    })
+  }
+</div>
