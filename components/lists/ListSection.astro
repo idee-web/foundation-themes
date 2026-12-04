@@ -1,0 +1,113 @@
+---
+import type { ResolvedListSection } from '@lib/foundation/section-types.ts';
+import { getSectionThemeClasses, SECTION_THEME_BORDER, SECTION_THEME_SHELL } from '@lib/foundation/section-theme.ts';
+import SectionThemeBackdrop from '../sections/SectionThemeBackdrop.astro';
+import ListCardsGrid from './ListCardsGrid.astro';
+import ListCardsOfLists from './ListCardsOfLists.astro';
+import { layoutUsesListCards } from '@lib/iwhwi-services/list-service.ts';
+import { getListUi } from '@lib/lists/list-ui.ts';
+
+interface Props {
+  section: ResolvedListSection;
+  lang: string;
+}
+
+const { section, lang } = Astro.props;
+const ui = await getListUi(lang);
+const t = getSectionThemeClasses(section.init.theme, 'light');
+const anchor = section.init.anchor_id?.trim() || undefined;
+const title = section.content.title?.trim() || '';
+const subtitle = section.content.subtitle?.trim() || '';
+const eyebrow = section.list.title?.trim() || '';
+const ctaLabel = section.content.cta_label?.trim() || '';
+const ctaHref = section.content.cta_href?.trim() || '';
+const layout = section.layout;
+const showListCards = layoutUsesListCards(layout);
+---
+
+<section
+  id={anchor}
+  class={`iw-list-section ${SECTION_THEME_SHELL} ${SECTION_THEME_BORDER} py-20 sm:py-28 ${t.isColoredBg ? 'bg-brand-green text-white' : ''}`}
+  data-visibility={section.init.visibility ?? 'always'}
+  data-section-theme={t.theme}
+>
+  <SectionThemeBackdrop t={t} lightDotGrid={t.isLight} />
+
+  <div class="relative z-10 px-6">
+    {
+      (eyebrow || title || subtitle) && (
+        <header class="mx-auto max-w-3xl text-center">
+          {eyebrow && (
+            <p class={`text-xs font-semibold uppercase tracking-[0.3em] ${t.eyebrow}`}>{eyebrow}</p>
+          )}
+          {title && (
+            <h2 class={`mt-4 text-3xl font-semibold tracking-tight sm:text-4xl ${t.heading}`}>{title}</h2>
+          )}
+          {subtitle && (
+            <p
+              class={`mx-auto mt-6 max-w-2xl text-lg leading-relaxed ${t.isColoredBg ? 'text-white/88' : 'text-brand-ink/[0.88]'}`}
+            >
+              {subtitle}
+            </p>
+          )}
+        </header>
+      )
+    }
+
+    <div class="mx-auto mt-14 max-w-6xl">
+      {
+        showListCards ? (
+          <ListCardsOfLists
+            lang={lang}
+            lists={section.sourceLists}
+            emptyLabel={ui.empty}
+            headingLevel={title ? 3 : 2}
+            itemsGrid={layout.itemsGrid}
+            theme={layout.theme}
+            itemsStyle={layout.itemsStyle}
+            showExcerpt={layout.showExcerpt}
+            showReadMore={layout.showReadMore}
+            readLabel={ui.readMore}
+            onDark={t.isColoredBg}
+            mode={layout.mode}
+            limit={layout.limit}
+            layoutId={layout.id}
+            loadMoreLabel={ui.loadMore}
+          />
+        ) : (
+          <ListCardsGrid
+            lang={lang}
+            listSlug={section.list.slug}
+            items={section.items}
+            itemsGrid={layout.itemsGrid}
+            theme={layout.theme}
+            itemsStyle={layout.itemsStyle}
+            showExcerpt={layout.showExcerpt}
+            showDate={layout.showDate}
+            showReadMore={layout.showReadMore}
+            readLabel={ui.readMore}
+            headingLevel={title ? 3 : 2}
+            onDark={t.isColoredBg}
+            groupByList={layout.groupByList}
+            loadMore={
+              section.hasMore
+                ? { layoutId: layout.id, offset: section.nextOffset, label: ui.loadMore }
+                : null
+            }
+          />
+        )
+      }
+    </div>
+
+    {
+      ctaLabel && ctaHref && (
+        <div class="mt-10 flex justify-center">
+          <a href={ctaHref} class={`iw-btn iw-btn--primary${t.onDarkBtn}`}>
+            {ctaLabel}
+            <span aria-hidden="true">→</span>
+          </a>
+        </div>
+      )
+    }
+  </div>
+</section>

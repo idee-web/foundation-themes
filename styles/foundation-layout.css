@@ -1,0 +1,9 @@
+/* Shared Foundation section layout utilities */
+
+.iw-page-main {
+  overflow-x: clip;
+}
+
+.iw-section-col {
+  min-width: 0;
+}

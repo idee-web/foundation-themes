@@ -1,0 +1,800 @@
+---
+import type { ResolvedSection } from '@lib/foundation/section-types.ts';
+import { getSectionThemeClasses, SECTION_THEME_BORDER, SECTION_THEME_SHELL } from '@lib/foundation/section-theme.ts';
+import SectionThemeBackdrop from './SectionThemeBackdrop.astro';
+import { getFormById, getFormBySlug, getFormLayoutById } from '@lib/iwhwi-services/forms-service.ts';
+import { getSiteSettings } from '@lib/iwhwi-services/site-settings-service.ts';
+import '@components/forms/form-fields.css';
+import CapFormProtection from '@components/forms/CapFormProtection.astro';
+import CapProtectionNotice from '@components/forms/CapProtectionNotice.astro';
+import SocialLinksBlock from '../social/SocialLinksBlock.astro';
+import { getCapWidgetApiEndpoint } from '@lib/cap-api-endpoint.ts';
+import { buildGdprConsentLinksHtml, loadContactFormUi } from '@lib/contact-form-ui.ts';
+import { getNavFallbackHrefs, type NavFallbackHrefs } from '@lib/nav-fallback-hrefs.ts';
+import { shortToFullLanguageCode } from '@lib/site-languages.ts';
+import TextField from '@components/forms/fields/TextField.astro';
+import TextareaField from '@components/forms/fields/TextareaField.astro';
+import SelectField from '@components/forms/fields/SelectField.astro';
+import CheckboxField from '@components/forms/fields/CheckboxField.astro';
+import SectionFoundationImage from './SectionFoundationImage.astro';
+import {
+  hasFoundationImageSideLayout,
+  isFoundationImageCentered,
+  isFoundationImageOnRight,
+} from '@lib/foundation/preview-demo-media.ts';
+import { sanitizeCmsHtml } from '@lib/sanitize-cms-html.ts';
+import {
+  DEMO_FORM_EMAIL,
+  demoFormEmailNote,
+  isPublicDemoMode,
+} from '@lib/demo-mode.ts';
+import { isTrustedDirectusPreviewRequest } from '@lib/directus-preview-request.ts';
+import { loadAccountEntriesUi } from '@lib/account-entries-ui.ts';
+import {
+  accountMaySubmit,
+  listManagedEntries,
+  readSessionMembership,
+} from '@lib/compte/account-entries.ts';
+import { accountSpacePath, loadAccountSpaceSlug, publicAccountLoginUrl } from '@lib/compte/account-space.ts';
+
+interface Props {
+  section: ResolvedSection;
+  lang: string;
+  navFallback?: NavFallbackHrefs;
+  /** `section` is the public page. `submit` and `manage` are the account screens. */
+  surface?: 'section' | 'submit' | 'manage';
+}
+
+const { section, lang, navFallback: navFallbackProp, surface = 'section' } = Astro.props;
+const c = section.content;
+const t = getSectionThemeClasses(section.init.theme, 'light');
+const rawLayoutId = section.init.form_layouts_id;
+const layoutId =
+  typeof rawLayoutId === 'string'
+    ? rawLayoutId
+    : rawLayoutId && typeof rawLayoutId === 'object'
+      ? rawLayoutId.id ?? null
+      : null;
+const fullLang = await shortToFullLanguageCode(lang);
+const formUi = loadContactFormUi(fullLang, lang);
+const navFallback = navFallbackProp ?? (await getNavFallbackHrefs(lang));
+const gdprConsentLinksHtml = buildGdprConsentLinksHtml(lang, navFallback.privacy, navFallback.legal);
+const allowDraft = isTrustedDirectusPreviewRequest(Astro.url);
+const layout = layoutId ? await getFormLayoutById(layoutId, { allowDraft }) : null;
+const fallbackSlug = c.form_slug?.trim() || 'contact';
+const [form, settings] = await Promise.all([
+  layout
+    ? getFormById(layout.formId, lang, { allowDraft })
+    : getFormBySlug(fallbackSlug, lang, { allowDraft }),
+  getSiteSettings(lang),
+]);
+const formSlug = form?.slug || fallbackSlug;
+const accountBound = Boolean(form && form.accountBinding !== 'off');
+const membership = accountBound ? await readSessionMembership(Astro.cookies) : null;
+const maySubmit = Boolean(form && membership && accountMaySubmit(membership, form));
+const managedEntries = form && membership && maySubmit ? await listManagedEntries(membership, form) : [];
+const entriesUi = accountBound ? loadAccountEntriesUi(fullLang, lang) : null;
+const spaceSlug = await loadAccountSpaceSlug(lang);
+const submitHref =
+  form?.publicSlug && form.submitSlug
+    ? accountSpacePath(lang, spaceSlug, [form.publicSlug, form.submitSlug])
+    : '';
+const signInHref = `${await publicAccountLoginUrl(lang)}?next=${encodeURIComponent(submitHref || Astro.url.pathname + Astro.url.search)}`;
+const publicAccount = accountBound && surface === 'section';
+const editId = surface === 'submit' ? Astro.url.searchParams.get('entry') || '' : '';
+const editing = editId ? managedEntries.find((entry) => entry.id === editId) : undefined;
+
+function fieldValue(name: string): string {
+  const raw = editing?.payload[name];
+  if (typeof raw === 'string') return raw;
+  if (typeof raw === 'boolean') return raw ? 'true' : '';
+  return '';
+}
+const soleGroupId = membership && membership.groups.length === 1 ? membership.groups[0].id : '';
+const showAccountForm = !accountBound || maySubmit;
+const fieldsGrid = layout?.fieldsGrid ?? 'grid_2';
+const labelPlacement = layout?.labelPlacement ?? 'above';
+const helpMode = layout?.helpMode ?? 'none';
+const showSocialFromLayout = layout ? layout.showSocial : true;
+const title = c.title?.trim();
+const intro = c.subtitle?.trim();
+const anchor = section.init.anchor_id?.trim() || 'contact-form';
+const idPrefix = `form-${formSlug}`;
+const capApiEndpoint = getCapWidgetApiEndpoint();
+const capStatusId = `${idPrefix}-cap-status`;
+
+const showImage = Boolean(section.imageUrl?.trim());
+const imageRight = isFoundationImageOnRight(section.init.image_position);
+const imageCentered = isFoundationImageCentered(section.init.image_position);
+const sideImage = showImage && hasFoundationImageSideLayout(section.init.image_position);
+const bodyHtml = sanitizeCmsHtml(c.body);
+const honeypotRenderedAt = Date.now();
+const honeypotLabel = lang === 'fr' ? 'Ne pas remplir ce champ' : 'Leave this field empty';
+const demoMode = isPublicDemoMode();
+const demoEmailNote = demoFormEmailNote(lang);
+const copyFirst = imageRight;
+const socialVariant = t.isColoredBg ? 'dark' : 'light';
+const socialLinks =
+  showSocialFromLayout &&
+  settings?.social &&
+  [
+    settings.social.linkedin_url,
+    settings.social.twitter_url,
+    settings.social.instagram_url,
+    settings.social.facebook_url,
+    settings.social.youtube_url,
+  ].some((url) => typeof url === 'string' && url.trim().length > 0);
+
+function inputTypeForField(type: string): 'email' | 'tel' | 'text' {
+  if (type === 'email') return 'email';
+  if (type === 'tel') return 'tel';
+  return 'text';
+}
+
+const catalogRef = (Astro.url.searchParams.get('ref') ?? '').trim();
+const catalogQuotePrefill = catalogRef
+  ? lang === 'fr'
+    ? `Demande de devis pour la référence ${catalogRef}.`
+    : `Quote request for part number ${catalogRef}.`
+  : '';
+---
+
+<section
+  id={anchor}
+  class:list={[
+    'iw-contact-form',
+    surface === 'section'
+      ? `${SECTION_THEME_SHELL} ${SECTION_THEME_BORDER} px-6 py-16 sm:py-20 ${t.sectionBg}`
+      : 'rounded-2xl border border-brand-green/10 bg-white p-6 shadow-[var(--shadow-card)] sm:p-8',
+  ]}
+  data-visibility={section.init.visibility ?? 'always'}
+  data-section-theme={t.theme}
+>
+  {surface === 'section' ? <SectionThemeBackdrop t={t} /> : null}
+
+  <div
+    class:list={[
+      'iw-contact-form__layout relative z-10',
+      surface === 'section' ? ['mx-auto', showImage ? 'max-w-6xl' : 'max-w-5xl'] : 'w-full',
+    ]}
+  >
+    {
+      !sideImage && (c.eyebrow?.trim() || title || intro) && (
+        <div class="iw-contact-form__intro">
+          {c.eyebrow?.trim() && (
+            <p class={`text-xs font-semibold uppercase tracking-[0.28em] mb-4 ${t.eyebrow}`}>{c.eyebrow}</p>
+          )}
+          {title && <h2 class={`text-2xl font-semibold tracking-tight sm:text-3xl ${t.heading}`}>{title}</h2>}
+          {intro && <p class={`${title ? 'mt-4' : ''} text-lg ${t.body}`}>{intro}</p>}
+        </div>
+      )
+    }
+
+    <div
+      class:list={[
+        'iw-contact-form__split',
+        sideImage && 'iw-contact-form__split--media',
+        imageCentered && showImage && 'iw-contact-form__split--center',
+        !showImage && socialLinks && 'iw-contact-form__split--form-social',
+      ]}
+      data-preview-split-grid
+      data-image-side={sideImage ? (imageRight ? 'right' : 'left') : undefined}
+    >
+      {
+        showImage && (
+          <div
+            class:list={[
+              'iw-contact-form__visual',
+              sideImage && (copyFirst ? 'md:order-2' : 'md:order-1'),
+            ]}
+            data-preview-media-col
+            data-preview-media
+          >
+            <SectionFoundationImage
+              src={section.imageUrl!}
+              alt={c.image_alt?.trim() || (lang === 'fr' ? 'Illustration contact' : 'Contact illustration')}
+              position={section.init.image_position}
+              width={640}
+              height={imageCentered ? 400 : 800}
+              layout={imageCentered ? 'banner' : 'panel'}
+            />
+          </div>
+        )
+      }
+
+      <div
+        class:list={[
+          'iw-contact-form__main',
+          sideImage && (copyFirst ? 'md:order-1' : 'md:order-2'),
+        ]}
+        data-preview-copy-col
+      >
+        {
+          sideImage && (c.eyebrow?.trim() || title || intro) && (
+            <div class="iw-contact-form__intro">
+              {c.eyebrow?.trim() && (
+                <p class={`text-xs font-semibold uppercase tracking-[0.28em] mb-4 ${t.eyebrow}`}>{c.eyebrow}</p>
+              )}
+              {title && <h2 class={`text-2xl font-semibold tracking-tight sm:text-3xl ${t.heading}`}>{title}</h2>}
+              {intro && <p class={`${title ? 'mt-4' : ''} text-lg ${t.body}`}>{intro}</p>}
+            </div>
+          )
+        }
+      {
+        publicAccount && entriesUi ? (
+          !membership ? (
+            <p class={t.body}><a href={signInHref}>{entriesUi.signIn}</a></p>
+          ) : !maySubmit ? (
+            <p class={t.body} role="status">{entriesUi.roleDenied}</p>
+          ) : submitHref ? (
+            <p class={t.body}><a class="iw-btn iw-btn--primary" href={submitHref}>{form?.submitLabel || entriesUi.myEntries}</a></p>
+          ) : null
+        ) : surface === 'manage' && entriesUi ? (
+          <section class="iw-account-entries" id={`${idPrefix}-desk`} aria-labelledby={`${idPrefix}-desk-title`}>
+            <h2 id={`${idPrefix}-desk-title`} class={`m-0 text-lg font-semibold ${t.heading}`}>{entriesUi.myEntries}</h2>
+            {managedEntries.length === 0 ? (
+              <div class="mt-4 flex items-center gap-3 rounded-xl border border-brand-green/8 bg-brand-cream/55 px-4 py-4 text-sm text-brand-ink-muted">
+                <p class="m-0">{entriesUi.empty}</p>
+              </div>
+            ) : (
+              <ul class="mt-4 m-0 flex list-none flex-col gap-3 p-0">
+                {managedEntries.map((entry) => (
+                  <li class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-green/10 bg-brand-cream/35 px-5 py-4">
+                    <div class="flex min-w-0 flex-wrap items-center gap-2.5">
+                      <span class="font-semibold text-brand-green">{entry.title}</span>
+                      <span
+                        class:list={[
+                          'rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide',
+                          entry.status === 'draft'
+                            ? 'bg-brand-gold/20 text-brand-gold-accessible'
+                            : 'bg-brand-green/10 text-brand-green',
+                        ]}
+                      >
+                        {entry.status === 'draft' ? entriesUi.draft : entriesUi.published}
+                      </span>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                      <a
+                        class="inline-flex items-center rounded-lg border border-brand-green/15 bg-white px-3 py-1.5 text-xs font-semibold text-brand-green no-underline transition hover:border-brand-gold/60 hover:bg-brand-cream"
+                        href={`${submitHref}?entry=${entry.id}`}
+                      >
+                        {entriesUi.edit}
+                      </a>
+                      <button
+                        type="button"
+                        class="inline-flex cursor-pointer items-center rounded-lg border border-brand-green/15 bg-white px-3 py-1.5 text-xs font-semibold text-brand-green transition hover:border-brand-gold/60 hover:bg-brand-cream"
+                        data-entry-action="status"
+                        data-entry-id={entry.id}
+                        data-entry-status={entry.status === 'published' ? 'draft' : 'published'}
+                      >
+                        {entry.status === 'published' ? entriesUi.unpublish : entriesUi.publish}
+                      </button>
+                      <button
+                        type="button"
+                        class="inline-flex cursor-pointer items-center rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-800 transition hover:bg-red-50"
+                        data-entry-action="delete"
+                        data-entry-id={entry.id}
+                      >
+                        {entriesUi.remove}
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p id={`${idPrefix}-desk-status`} class="iw-dynamic-form__status" role="status" aria-live="polite" hidden></p>
+          </section>
+        ) : form && form.fields.length > 0 && showAccountForm && surface !== 'manage' && (surface !== 'section' || !accountBound) ? (
+          <>
+          <form
+            id={`${idPrefix}-form`}
+            class="iw-dynamic-form iw-contact-form__panel"
+            method="post"
+            action={`/api/forms/${formSlug}/submit`}
+            aria-describedby={`${idPrefix}-required-legend`}
+            novalidate
+            data-account-bound={accountBound ? 'true' : 'false'}
+          >
+            <input type="hidden" name="entry_id" value={editing?.id || ''} />
+            <p id={`${idPrefix}-required-legend`} class="iw-dynamic-form__legend">
+              <span class="iw-dynamic-form__legend-mark" aria-hidden="true">*</span>
+              {formUi.requiredFieldsLegend}
+            </p>
+            {
+              accountBound && membership && membership.groups.length > 1 && entriesUi ? (
+                <div class="iw-field">
+                  <label for={`${idPrefix}-group`}>
+                    {entriesUi.groupLabel} <span class="iw-field-required">*</span>
+                  </label>
+                  <select class="iw-input" id={`${idPrefix}-group`} name="account_groups_id" required>
+                    <option value="">{entriesUi.groupPlaceholder}</option>
+                    {membership.groups.map((group) => (
+                      <option value={group.id}>{group.name}</option>
+                    ))}
+                  </select>
+                </div>
+              ) : soleGroupId ? (
+                <input type="hidden" name="account_groups_id" value={soleGroupId} />
+              ) : null
+            }
+            <div
+              id={`${idPrefix}-error-summary`}
+              class="iw-dynamic-form__error-summary"
+              role="alert"
+              aria-live="assertive"
+              tabindex="-1"
+            />
+            <div
+              class="iw-dynamic-form__grid"
+              data-fields-grid={fieldsGrid}
+              data-label-placement={labelPlacement}
+              data-help-mode={helpMode}
+            >
+              {form.fields.map((field) => {
+                const controlId = `${idPrefix}-${field.name}`;
+                if (field.type === 'textarea') {
+                  return (
+                    <TextareaField
+                      name={field.name}
+                      id={controlId}
+                      label={field.label}
+                      placeholder={field.placeholder}
+                      required={field.required}
+                      rows={6}
+                      value={fieldValue(field.name) || catalogQuotePrefill}
+                      labelPlacement={labelPlacement}
+                      help={field.help}
+                      helpMode={helpMode}
+                      helpAria={formUi.fieldHelpAria}
+                    />
+                  );
+                }
+                if (field.type === 'checkbox') {
+                  return null;
+                }
+                if (field.type === 'select') {
+                  return (
+                    <SelectField
+                      name={field.name}
+                      id={controlId}
+                      label={field.label}
+                      choices={field.options ?? []}
+                      required={field.required}
+                      placeholder={field.placeholder}
+                      labelPlacement={labelPlacement}
+                      help={field.help}
+                      helpMode={helpMode}
+                      helpAria={formUi.fieldHelpAria}
+                    />
+                  );
+                }
+                const lockDemoEmail =
+                  !accountBound &&
+                  demoMode &&
+                  (field.type === 'email' || field.name === 'email' || field.name === 'mail');
+                return (
+                  <TextField
+                    name={field.name}
+                    id={controlId}
+                    label={field.label}
+                    placeholder={field.placeholder}
+                    type={inputTypeForField(field.type)}
+                    required={field.required}
+                    value={lockDemoEmail ? DEMO_FORM_EMAIL : fieldValue(field.name) || undefined}
+                    readonly={lockDemoEmail}
+                    note={lockDemoEmail ? demoEmailNote : undefined}
+                    labelPlacement={labelPlacement}
+                    help={field.help}
+                    helpMode={helpMode}
+                    helpAria={formUi.fieldHelpAria}
+                    autocomplete={
+                      lockDemoEmail
+                        ? 'off'
+                        : field.name === 'email'
+                          ? 'email'
+                          : field.name === 'phone'
+                            ? 'tel'
+                            : field.name === 'firstname'
+                              ? 'given-name'
+                              : field.name === 'lastname'
+                                ? 'family-name'
+                                : field.name === 'company'
+                                  ? 'organization'
+                                  : undefined
+                    }
+                  />
+                );
+              })}
+            </div>
+            <div class="iw-dynamic-form__consent">
+              <CheckboxField
+                name="gdpr_consent"
+                id={`${idPrefix}-gdpr-consent`}
+                label={formUi.gdprConsentLabel}
+                noteHtml={gdprConsentLinksHtml}
+                required={true}
+                showTopBorder={true}
+              />
+            </div>
+            <input type="hidden" name="form_language" value={lang} />
+            <div class="absolute -left-[10000px] top-auto h-px w-px overflow-hidden" aria-hidden="true">
+              <label for={`${idPrefix}-website`}>{honeypotLabel}</label>
+              <input
+                type="text"
+                id={`${idPrefix}-website`}
+                name="_hp_website"
+                tabindex="-1"
+                autocomplete="off"
+              />
+              <input type="hidden" name="_hp_time" value={String(honeypotRenderedAt)} />
+            </div>
+            <CapFormProtection lang={lang} statusId={capStatusId} showNotice={false} />
+            <div class="iw-dynamic-form__actions">
+              <div
+                id={`${idPrefix}-form-status`}
+                class="iw-dynamic-form__status"
+                role="status"
+                aria-live="polite"
+                aria-atomic="true"
+                tabindex="-1"
+                hidden
+              />
+              <button type="submit" class="iw-btn iw-btn--primary iw-contact-form__submit">{form.submitButton || formUi.submit}</button>
+              {c.body?.trim() && (
+                <div
+                  class={`iw-contact-form__privacy text-sm leading-relaxed ${t.muted}`}
+                  set:html={bodyHtml}
+                />
+              )}
+              {capApiEndpoint && (
+                <CapProtectionNotice lang={lang} class="iw-contact-form__cap-notice" />
+              )}
+            </div>
+          </form>
+          </>
+        ) : accountBound && entriesUi && !membership ? (
+          <p class={t.body}>
+            <a href={signInHref}>{entriesUi.signIn}</a>
+          </p>
+        ) : accountBound && entriesUi ? (
+          <p class={t.body} role="status">{entriesUi.roleDenied}</p>
+        ) : (
+          <p class={`italic ${t.muted}`}>{formUi.formNotConfigured}</p>
+        )
+      }
+    </div>
+
+    {socialLinks && settings?.social && (
+      <aside
+        class="iw-contact-form__aside"
+        aria-label={formUi.socialAsideAria}
+      >
+        <SocialLinksBlock
+          social={settings.social}
+          lang={lang}
+          variant={socialVariant}
+          heading={formUi.socialHeading}
+          listAria={formUi.socialListAria}
+        />
+      </aside>
+    )}
+    </div>
+  </div>
+</section>
+
+{
+  surface === 'manage' && entriesUi ? (
+    <script define:vars={{ formSlug, idPrefix, confirmDelete: entriesUi.confirmDelete, manageError: entriesUi.manageError, lang }}>
+      (() => {
+        const desk = document.getElementById(`${idPrefix}-desk`);
+        if (!desk) return;
+        desk.addEventListener('click', async (event) => {
+          const target = event.target;
+          if (!(target instanceof Element)) return;
+          const button = target.closest('[data-entry-action]');
+          if (!(button instanceof HTMLButtonElement)) return;
+          const action = button.dataset.entryAction;
+          const entryId = button.dataset.entryId || '';
+          if (!entryId || (action !== 'status' && action !== 'delete')) return;
+          if (action === 'delete' && !window.confirm(confirmDelete)) return;
+          button.disabled = true;
+          const res = await fetch(`/api/forms/${formSlug}/entry`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: action === 'status' ? 'status' : 'delete',
+              id: entryId,
+              status: button.dataset.entryStatus || '',
+              form_language: lang,
+            }),
+          });
+          if (res.ok) {
+            window.location.reload();
+            return;
+          }
+          button.disabled = false;
+          const deskStatus = document.getElementById(`${idPrefix}-desk-status`);
+          if (deskStatus instanceof HTMLElement) {
+            deskStatus.hidden = false;
+            deskStatus.textContent = manageError;
+          }
+        });
+      })();
+    </script>
+  ) : null
+}
+{
+  form && form.fields.length > 0 && !publicAccount && surface !== 'manage' && (
+    <script define:vars={{ formSlug, idPrefix, formFields: form.fields, capApiEndpoint, formUi, gdprFieldName: 'gdpr_consent', accountBound, confirmDelete: entriesUi?.confirmDelete ?? '', manageError: entriesUi?.manageError ?? '' }}>
+      (() => {
+      const formEl = document.getElementById(`${idPrefix}-form`);
+      const statusEl = document.getElementById(`${idPrefix}-form-status`);
+      const summaryEl = document.getElementById(`${idPrefix}-error-summary`);
+      const capStatusEl = document.getElementById(`${idPrefix}-cap-status`);
+      const submitBtn = formEl?.querySelector('.iw-contact-form__submit');
+      if (!formEl || !statusEl || !summaryEl) return;
+
+      const desk = document.getElementById(`${idPrefix}-desk`);
+      desk?.addEventListener('click', async (event) => {
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+        const button = target.closest('[data-entry-action]');
+        if (!(button instanceof HTMLButtonElement)) return;
+        const action = button.dataset.entryAction;
+        const entryId = button.dataset.entryId || '';
+        if (!entryId) return;
+        if (action === 'edit') {
+          let values = {};
+          try {
+            values = JSON.parse(decodeURIComponent(button.dataset.entryPayload || ''));
+          } catch {
+            values = {};
+          }
+          const entryInput = formEl.querySelector('[name="entry_id"]');
+          if (entryInput instanceof HTMLInputElement) entryInput.value = entryId;
+          for (const [name, value] of Object.entries(values)) {
+            const control = formEl.querySelector(`[name="${CSS.escape(name)}"]`);
+            if (control instanceof HTMLInputElement && control.type === 'checkbox') {
+              control.checked = value === true || value === 'true';
+            } else if (
+              control instanceof HTMLInputElement ||
+              control instanceof HTMLTextAreaElement ||
+              control instanceof HTMLSelectElement
+            ) {
+              control.value = value == null ? '' : String(value);
+            }
+          }
+          formEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+        if (action === 'delete' && !window.confirm(confirmDelete)) return;
+        button.disabled = true;
+        const langInput = formEl.querySelector('[name="form_language"]');
+        const res = await fetch(`/api/forms/${formSlug}/entry`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: action === 'status' ? 'status' : 'delete',
+            id: entryId,
+            status: button.dataset.entryStatus || '',
+            form_language: langInput instanceof HTMLInputElement ? langInput.value : 'fr',
+          }),
+        });
+        if (res.ok) {
+          window.location.reload();
+          return;
+        }
+        button.disabled = false;
+        const deskStatus = document.getElementById(`${idPrefix}-desk-status`);
+        if (deskStatus instanceof HTMLElement) {
+          deskStatus.hidden = false;
+          deskStatus.textContent = manageError;
+        }
+      });
+
+      function getOrCreateCap(endpoint) {
+        const w = window;
+        if (!w.__iwCapClient) w.__iwCapClient = { ep: '', client: null };
+        const holder = w.__iwCapClient;
+        if (holder.client && holder.ep === endpoint) return holder.client;
+        holder.ep = endpoint;
+        holder.client = new w.Cap({ apiEndpoint: endpoint });
+        return holder.client;
+      }
+
+      const copy = {
+        sending: formUi.sending,
+        success: formUi.success,
+        fieldRequired: formUi.fieldRequired,
+        gdprRequired: formUi.gdprConsentRequired,
+        emailInvalid: formUi.emailInvalid,
+        summary: formUi.validationSummary,
+        serverError: formUi.serverError,
+        capVerifying: formUi.capVerifying,
+        capSolveFailed: formUi.capSolveFailed,
+      };
+
+      function clearFieldErrors() {
+        formEl.querySelectorAll('.iw-field').forEach((wrapper) => {
+          wrapper.classList.remove('iw-field--invalid');
+          const errorEl = wrapper.querySelector('.iw-field-error');
+          const control = wrapper.querySelector('.iw-input, .iw-checkbox-native');
+          if (errorEl instanceof HTMLElement) {
+            errorEl.textContent = '';
+            errorEl.classList.remove('active');
+          }
+          if (control instanceof HTMLElement) {
+            control.removeAttribute('aria-invalid');
+          }
+        });
+        summaryEl.textContent = '';
+        summaryEl.classList.remove('active');
+      }
+
+      function showFieldError(fieldName, message) {
+        const wrapper = formEl.querySelector(`.iw-field[data-field="${fieldName}"]`);
+        if (!(wrapper instanceof HTMLElement)) return;
+        const errorEl = wrapper.querySelector('.iw-field-error');
+        const control = wrapper.querySelector('.iw-input, .iw-checkbox-native');
+        wrapper.classList.add('iw-field--invalid');
+        if (errorEl instanceof HTMLElement) {
+          errorEl.textContent = message;
+          errorEl.classList.add('active');
+        }
+        if (control instanceof HTMLElement) {
+          control.setAttribute('aria-invalid', 'true');
+        }
+      }
+
+      function validateClient(fd, payload) {
+        const invalid = [];
+        for (const field of formFields) {
+          const raw = payload[field.name];
+          const value = typeof raw === 'string' ? raw.trim() : raw != null ? String(raw).trim() : '';
+          if (field.required && !value) {
+            invalid.push(field.name);
+            showFieldError(field.name, copy.fieldRequired);
+            continue;
+          }
+          if (field.type === 'email' && value && !value.includes('@')) {
+            invalid.push(field.name);
+            showFieldError(field.name, copy.emailInvalid);
+          }
+        }
+        const gdprChecked = fd.get(gdprFieldName) === 'on';
+        if (!gdprChecked) {
+          invalid.push(gdprFieldName);
+          showFieldError(gdprFieldName, copy.gdprRequired);
+        }
+        return invalid;
+      }
+
+      formEl.querySelectorAll('.iw-input, .iw-checkbox-native').forEach((control) => {
+        control.addEventListener('input', () => {
+          const wrapper = control.closest('.iw-field');
+          if (!(wrapper instanceof HTMLElement)) return;
+          wrapper.classList.remove('iw-field--invalid');
+          const errorEl = wrapper.querySelector('.iw-field-error');
+          if (errorEl instanceof HTMLElement) {
+            errorEl.textContent = '';
+            errorEl.classList.remove('active');
+          }
+          control.removeAttribute('aria-invalid');
+          if (!formEl.querySelector('.iw-field--invalid')) {
+            summaryEl.textContent = '';
+            summaryEl.classList.remove('active');
+          }
+        });
+      });
+
+      formEl.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        clearFieldErrors();
+        statusEl.hidden = true;
+        statusEl.classList.remove('iw-dynamic-form__status--error');
+
+        const fd = new FormData(formEl);
+        const payload = Object.fromEntries(fd.entries());
+        payload.gdpr_consent = fd.get(gdprFieldName) === 'on';
+
+        const clientInvalid = validateClient(fd, payload);
+        if (clientInvalid.length > 0) {
+          summaryEl.textContent = copy.summary;
+          summaryEl.classList.add('active');
+          const firstControl = formEl.querySelector(
+            `.iw-field[data-field="${clientInvalid[0]}"] .iw-input, .iw-field[data-field="${clientInvalid[0]}"] .iw-checkbox-native`,
+          );
+          if (firstControl instanceof HTMLElement) firstControl.focus();
+          requestAnimationFrame(() => summaryEl.focus());
+          return;
+        }
+
+        statusEl.hidden = false;
+        statusEl.textContent = copy.sending;
+        if (submitBtn instanceof HTMLButtonElement) submitBtn.disabled = true;
+
+        try {
+          let capToken = null;
+          if (capApiEndpoint) {
+            if (capStatusEl) capStatusEl.textContent = copy.capVerifying;
+            if (typeof window.Cap !== 'function') {
+              throw new Error(copy.capSolveFailed);
+            }
+            const capClient = getOrCreateCap(capApiEndpoint);
+            const solved = await capClient.solve();
+            if (capStatusEl) capStatusEl.textContent = '';
+            if (!solved || solved.success !== true || !solved.token) {
+              throw new Error(copy.capSolveFailed);
+            }
+            capToken = solved.token;
+          }
+
+          payload.cap_token = capToken;
+          const entryId = typeof payload.entry_id === 'string' ? payload.entry_id.trim() : '';
+          const endpoint = entryId ? `/api/forms/${formSlug}/entry` : `/api/forms/${formSlug}/submit`;
+          const requestBody = entryId
+            ? {
+                action: 'update',
+                id: entryId,
+                form_language: payload.form_language,
+                payload,
+              }
+            : payload;
+
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(requestBody),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.ok) {
+            if (accountBound) {
+              window.location.reload();
+              return;
+            }
+            statusEl.textContent = data.message || copy.success;
+            formEl.reset();
+            try {
+              if (capApiEndpoint && window.__iwCapClient?.client?.reset) {
+                window.__iwCapClient.client.reset();
+              }
+            } catch {
+              /* noop */
+            }
+          } else {
+            const invalidFields = Array.isArray(data.fields) ? data.fields : [];
+            for (const fieldName of invalidFields) {
+              showFieldError(
+                fieldName,
+                fieldName === gdprFieldName ? copy.gdprRequired : copy.fieldRequired,
+              );
+            }
+            if (invalidFields.length > 0) {
+              summaryEl.textContent = data.message || copy.summary;
+              summaryEl.classList.add('active');
+              const firstControl = formEl.querySelector(
+                `.iw-field[data-field="${invalidFields[0]}"] .iw-input, .iw-field[data-field="${invalidFields[0]}"] .iw-checkbox-native`,
+              );
+              if (firstControl instanceof HTMLElement) firstControl.focus();
+              requestAnimationFrame(() => summaryEl.focus());
+            } else {
+              statusEl.classList.add('iw-dynamic-form__status--error');
+              statusEl.textContent = data.message || copy.serverError;
+            }
+          }
+        } catch (err) {
+          if (capStatusEl) capStatusEl.textContent = '';
+          statusEl.classList.add('iw-dynamic-form__status--error');
+          statusEl.textContent =
+            err instanceof Error && err.message ? err.message : copy.serverError;
+        } finally {
+          if (submitBtn instanceof HTMLButtonElement) submitBtn.disabled = false;
+        }
+        if (!summaryEl.classList.contains('active')) {
+          requestAnimationFrame(() => statusEl.focus());
+        }
+      });
+      })();
+    </script>
+  )
+}

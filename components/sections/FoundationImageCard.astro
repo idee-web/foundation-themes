@@ -1,0 +1,371 @@
+---
+import type { ResolvedSection } from '@lib/foundation/section-types.ts';
+import { hasSectionCmsImage } from '@lib/foundation/section-types.ts';
+import { normalizeSectionTheme } from '@lib/foundation/section-theme.ts';
+import { demoImageSources } from '@lib/foundation/demo-image-sources.ts';
+import { parseFoundationImageCard } from '@lib/foundation/image-card.ts';
+import MaterialSymbol from '../icons/MaterialSymbol.astro';
+import FoundationImageCardPictoList from './FoundationImageCardPictoList.astro';
+import FoundationImageCardPictoRail from './FoundationImageCardPictoRail.astro';
+
+interface Props {
+  section: ResolvedSection;
+  lang: string;
+  fallbackCtaHref?: string;
+  class?: string;
+  animateClass?: string;
+  /** Foundation preview: render pictos/stats for client-side toggling. */
+  previewIncludeAllItems?: boolean;
+  /** Eager only for the first-screen image. Other cards stay lazy so they do not compete with CSS. */
+  imageLoading?: 'eager' | 'lazy';
+  /** High only for the hero photo, which can be the largest element once it is visible. */
+  imagePriority?: 'high' | 'low' | 'auto';
+}
+
+const {
+  section,
+  lang,
+  fallbackCtaHref,
+  class: className,
+  animateClass,
+  previewIncludeAllItems,
+  imageLoading = 'lazy',
+  imagePriority,
+} = Astro.props;
+
+const hasImage = hasSectionCmsImage(section);
+const imageSrc = section.imageUrl?.trim() || '';
+const responsive = demoImageSources(imageSrc, 'card');
+const imageAlt =
+  section.content.image_alt?.trim() ||
+  (lang === 'fr' ? 'Photo de démonstration' : 'Demonstration photo');
+
+const parsed = parseFoundationImageCard(section.imageCard, section.init.theme, {
+  fallbackCtaHref,
+  defaultCtaIcon: 'play_arrow',
+  previewIncludeAllItems,
+});
+
+const sectionTheme = parsed?.sectionTheme ?? normalizeSectionTheme(section.init.theme, 'light');
+const cardStyle = parsed?.style ?? '1';
+const showStats = (parsed?.stats.length ?? 0) > 0;
+
+if (!hasImage && !parsed) {
+  return null;
+}
+
+const p = parsed;
+const captionOnImageHead =
+  cardStyle === '3' &&
+  hasImage &&
+  Boolean(p?.surtitle || p?.title || (p?.subtitle && !p?.title));
+const style3PanelDesc =
+  cardStyle === '3' && p
+    ? p.title
+      ? [p.subtitle, p.description].filter(Boolean).join(' — ')
+      : p.description
+    : '';
+const pictosOnMedia =
+  cardStyle === '3' && hasImage && Boolean(p?.showPictos && p.pictos.length > 0);
+const showStyle3BlackPanel =
+  cardStyle === '3' &&
+  hasImage &&
+  Boolean(p && (style3PanelDesc || p.hasCta || pictosOnMedia));
+const showCtaOnImage = Boolean(p?.hasCta && hasImage && cardStyle !== '3');
+const showCtaInStyle3Panel = Boolean(p?.hasCta && hasImage && cardStyle === '3' && showStyle3BlackPanel);
+const showBodyDark =
+  cardStyle === '2'
+    ? false
+    : cardStyle === '3'
+      ? Boolean(
+          p &&
+            !hasImage &&
+            (p.hasCta || p.hasTextBlock || (p.showPictos && p.pictos.length > 0)),
+        )
+      : Boolean(
+          p &&
+            (p.hasTextBlock ||
+              (p.showPictos && p.pictos.length > 0) ||
+              (p.hasCta && !hasImage)),
+        );
+const pictosOnStyle2Rail =
+  cardStyle === '2' && hasImage && Boolean(p?.showPictos && p.pictos.length > 0);
+const showPanel = cardStyle === '2' && p && p.hasTextBlock;
+const panelDesc = p?.description || (p?.tagLine.length ? '' : p?.subtitle) || '';
+const panelSubtitleOnly = p?.tagLine.length ? p.subtitle : '';
+---
+
+<div
+  class:list={['iw-image-card min-w-0', showStats && 'iw-image-card--has-stats', animateClass, className]}
+  data-image-card-style={cardStyle}
+  data-section-theme={sectionTheme}
+>
+  <div
+    class:list={[
+      'iw-image-card__frame',
+      cardStyle === '2' && pictosOnStyle2Rail && 'iw-image-card__frame--with-rail',
+    ]}
+  >
+    {cardStyle === '3' && (
+      <div
+        class="absolute -right-3 -top-3 z-0 h-full w-full rounded-[2rem] border border-brand-gold/35 bg-brand-gold/5 sm:-right-5 sm:-top-5"
+        aria-hidden="true"
+      />
+    )}
+    <div class="iw-image-card__shell">
+      {hasImage && (
+        <div
+          class:list={[
+            'iw-image-card__media',
+            cardStyle === '3' && 'iw-image-card__media--stacked',
+          ]}
+        >
+          {cardStyle === '3' ? (
+            <>
+              <div class="iw-image-card__media-figure relative">
+                <img
+                  src={imageSrc}
+                  alt={imageAlt}
+                  width="1200"
+                  height="720"
+                  decoding="async"
+                  loading={imageLoading}
+                  fetchpriority={imagePriority}
+                  srcset={responsive.srcset}
+                  sizes={responsive.sizes}
+                />
+                <div class="iw-image-card__media-overlay" aria-hidden="true"></div>
+
+                {captionOnImageHead && p && (
+                  <div class="iw-image-card__media-copy absolute inset-x-0 bottom-0 z-[1] px-4 pb-2 text-left">
+                    {p.surtitle && <p class="iw-image-card__media-copy-surtitle">{p.surtitle}</p>}
+                    {p.title && <p class="iw-image-card__media-copy-title">{p.title}</p>}
+                    {p.subtitle && !p.title && (
+                      <p class="iw-image-card__media-copy-title">{p.subtitle}</p>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {showStyle3BlackPanel && p && (
+                  <div class="iw-image-card__media-panel px-4 pb-3 pt-0 text-left">
+                    {style3PanelDesc && (
+                      <p class="iw-image-card__media-copy-desc">{style3PanelDesc}</p>
+                    )}
+
+                    {showCtaInStyle3Panel && (
+                      <a
+                        href={p.ctaHref}
+                        class="iw-image-card__cta iw-image-card__cta--in-panel relative inset-auto mb-[13px] flex w-[11.625rem] min-w-0 max-w-full"
+                      >
+                        <span class="iw-image-card__cta-icon" aria-hidden="true">
+                          <MaterialSymbol name={p.ctaIcon} size={22} filled class="text-brand-green" />
+                        </span>
+                        <span class="iw-image-card__cta-text">
+                          {p.ctaTitle && <span class="iw-image-card__cta-title">{p.ctaTitle}</span>}
+                          {p.ctaSubtitle && (
+                            <span class="iw-image-card__cta-subtitle">{p.ctaSubtitle}</span>
+                          )}
+                        </span>
+                      </a>
+                    )}
+
+                    {pictosOnMedia && (
+                      <>
+                        {showCtaInStyle3Panel && (
+                          <hr
+                            class="iw-image-card__divider iw-image-card__divider--on-media"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <FoundationImageCardPictoList
+                          pictos={p.pictos}
+                          pictoGridColumns={p.pictoGridColumns}
+                          class="iw-image-card__pictos--on-media"
+                        />
+                      </>
+                    )}
+                  </div>
+              )}
+            </>
+          ) : (
+            <>
+              <img
+                src={imageSrc}
+                alt={imageAlt}
+                width="1200"
+                height="720"
+                decoding="async"
+                loading={imageLoading}
+                fetchpriority={imagePriority}
+                srcset={responsive.srcset}
+                sizes={responsive.sizes}
+              />
+              <div class="iw-image-card__media-overlay" aria-hidden="true"></div>
+            </>
+          )}
+
+          {showCtaOnImage && p && (
+            <a href={p.ctaHref} class="iw-image-card__cta">
+              <span class="iw-image-card__cta-icon" aria-hidden="true">
+                <MaterialSymbol name={p.ctaIcon} size={22} filled class="text-brand-green" />
+              </span>
+              <span class="iw-image-card__cta-text">
+                {p.ctaTitle && <span class="iw-image-card__cta-title">{p.ctaTitle}</span>}
+                {p.ctaSubtitle && <span class="iw-image-card__cta-subtitle">{p.ctaSubtitle}</span>}
+              </span>
+            </a>
+          )}
+        </div>
+      )}
+
+      {showBodyDark && p && (
+        <div class:list={['iw-image-card__body', cardStyle === '3' && 'iw-image-card__body--compact']}>
+          {!captionOnImageHead && p.surtitle && <p class="iw-image-card__surtitle">{p.surtitle}</p>}
+          {!captionOnImageHead && p.title && <p class="iw-image-card__title">{p.title}</p>}
+          {!captionOnImageHead && (p.subtitle || p.description) && (
+            <p class="iw-image-card__subtitle">
+              {[p.subtitle, p.description].filter(Boolean).join(' — ')}
+            </p>
+          )}
+
+          {p.hasCta && !hasImage && (
+            <a href={p.ctaHref} class="iw-image-card__cta iw-image-card__cta--inline">
+              <span class="iw-image-card__cta-icon" aria-hidden="true">
+                <MaterialSymbol name={p.ctaIcon} size={20} filled class="text-brand-green" />
+              </span>
+              <span class="iw-image-card__cta-text">
+                {p.ctaTitle && <span class="iw-image-card__cta-title">{p.ctaTitle}</span>}
+                {p.ctaSubtitle && <span class="iw-image-card__cta-subtitle">{p.ctaSubtitle}</span>}
+              </span>
+            </a>
+          )}
+
+          {p.showPictos && p.pictos.length > 0 && !pictosOnMedia && (
+            <>
+              <hr class="iw-image-card__divider" aria-hidden="true" />
+              <FoundationImageCardPictoList pictos={p.pictos} pictoGridColumns={p.pictoGridColumns} />
+            </>
+          )}
+        </div>
+      )}
+
+      {showPanel && p && (
+        <div class="iw-image-card__panel">
+          {(p.surtitle || p.title || p.description || p.subtitle) && (
+            <div class="iw-image-card__panel-head">
+              <div>
+                {p.surtitle && <p class="iw-image-card__panel-surtitle">{p.surtitle}</p>}
+                {p.title && <p class="iw-image-card__panel-title">{p.title}</p>}
+              </div>
+            </div>
+          )}
+          {panelDesc && <p class="iw-image-card__panel-desc">{panelDesc}</p>}
+          {p.tagLine.length > 0 && (
+            <ul class="iw-image-card__tags">
+              {p.tagLine.map((tag) => (
+                <li class="iw-image-card__tag">{tag}</li>
+              ))}
+            </ul>
+          )}
+          {!p.tagLine.length && panelSubtitleOnly && !panelDesc && (
+            <p class="iw-image-card__panel-desc">{panelSubtitleOnly}</p>
+          )}
+          {p.hasCta && !hasImage && (
+            <a href={p.ctaHref} class="iw-image-card__cta iw-image-card__cta--inline">
+              <span class="iw-image-card__cta-icon" aria-hidden="true">
+                <MaterialSymbol name={p.ctaIcon} size={20} filled class="text-brand-green" />
+              </span>
+              <span class="iw-image-card__cta-text">
+                {p.ctaTitle && <span class="iw-image-card__cta-title">{p.ctaTitle}</span>}
+                {p.ctaSubtitle && <span class="iw-image-card__cta-subtitle">{p.ctaSubtitle}</span>}
+              </span>
+            </a>
+          )}
+        </div>
+      )}
+    </div>
+
+    {pictosOnStyle2Rail && p && <FoundationImageCardPictoRail pictos={p.pictos} />}
+
+    {showStats && p && (
+      <div
+        class="iw-image-card__stats"
+        style={`--iw-stat-grid-cols: ${p.statGridColumns}`}
+      >
+        {p.stats.map((stat) => {
+          const hasHead = Boolean(stat.icon || stat.value);
+          const statIconSize = stat.itemStyle === '3' ? 28 : 22;
+          const statLinkLabel =
+            [stat.value, stat.title, stat.description].filter(Boolean).join(' — ') ||
+            (lang === 'fr' ? 'En savoir plus' : 'Learn more');
+          const statAttrs = {
+            'data-item-style': stat.itemStyle,
+            'data-stat-layout': stat.layout,
+          };
+          const statBody = (
+            <>
+              {hasHead && (
+                <div
+                  class:list={[
+                    'iw-image-card__stat-head',
+                    stat.icon && stat.value && 'iw-image-card__stat-head--split',
+                    !stat.icon && stat.value && 'iw-image-card__stat-head--value-end',
+                    stat.icon && !stat.value && 'iw-image-card__stat-head--icon-only',
+                  ]}
+                >
+                  {stat.icon && (
+                    <span class="iw-image-card__stat-icon" aria-hidden="true">
+                      <MaterialSymbol name={stat.icon} size={statIconSize} />
+                    </span>
+                  )}
+                  {stat.value && (
+                    <p class="iw-image-card__stat-value" title={stat.value}>
+                      {stat.value}
+                    </p>
+                  )}
+                </div>
+              )}
+              {stat.title && (
+                <p
+                  class:list={[
+                    'iw-image-card__stat-title',
+                    !hasHead && !stat.description && 'iw-image-card__stat-title--lead',
+                  ]}
+                  title={stat.title}
+                >
+                  {stat.title}
+                </p>
+              )}
+              {stat.description && (
+                <p
+                  class:list={[
+                    'iw-image-card__stat-body',
+                    !hasHead && !stat.title && 'iw-image-card__stat-body--lead',
+                  ]}
+                  title={stat.description}
+                >
+                  {stat.description}
+                </p>
+              )}
+            </>
+          );
+
+          return stat.href ? (
+            <div
+              class:list={['iw-image-card__stat', 'iw-image-card__stat--linked']}
+              {...statAttrs}
+            >
+              <a href={stat.href} class="iw-image-card__stat-link" aria-label={statLinkLabel} />
+              {statBody}
+            </div>
+          ) : (
+            <article class="iw-image-card__stat" {...statAttrs}>
+              {statBody}
+            </article>
+          );
+        })}
+      </div>
+    )}
+  </div>
+</div>

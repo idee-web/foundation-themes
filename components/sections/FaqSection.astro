@@ -1,0 +1,135 @@
+---
+import type { ResolvedSection } from '@lib/foundation/section-types.ts';
+import { getSectionThemeClasses, SECTION_THEME_BORDER, SECTION_THEME_SHELL } from '@lib/foundation/section-theme.ts';
+import SectionThemeBackdrop from './SectionThemeBackdrop.astro';
+import SectionFoundationImage from './SectionFoundationImage.astro';
+import { isFoundationImageOnRight } from '@lib/foundation/preview-demo-media.ts';
+import { sanitizeCmsHtml, sanitizePublicHref } from '@lib/sanitize-cms-html.ts';
+
+interface Props {
+  section: ResolvedSection;
+  lang: string;
+}
+
+const { section, lang } = Astro.props;
+const c = section.content;
+const t = getSectionThemeClasses(section.init.theme, 'light');
+const items = Array.isArray(c.items)
+  ? c.items.filter((i) => i?.title?.trim() || i?.label?.trim() || i?.body?.trim())
+  : [];
+
+function faqQuestion(item: (typeof items)[number]): string {
+  return item.title?.trim() || item.label?.trim() || '';
+}
+const title = c.title?.trim() || (lang === 'fr' ? 'Questions fréquentes' : 'FAQ');
+const anchor = section.init.anchor_id?.trim() || undefined;
+const imageRight = isFoundationImageOnRight(section.init.image_position);
+const showImage = Boolean(section.imageUrl?.trim());
+const bodyHtml = sanitizeCmsHtml(c.body);
+---
+
+
+<section
+  id={anchor}
+  class={`${SECTION_THEME_SHELL} ${SECTION_THEME_BORDER} px-6 py-20 sm:py-28 ${t.sectionBg}`}
+  data-visibility={section.init.visibility ?? 'always'}
+>
+  <SectionThemeBackdrop t={t} />
+
+  <div class:list={['relative z-10 mx-auto', showImage ? 'max-w-6xl' : 'max-w-3xl']}>
+    {c.eyebrow?.trim() && (
+      <p class={`text-xs font-semibold uppercase tracking-[0.28em] mb-4 ${t.eyebrow}`}>{c.eyebrow}</p>
+    )}
+    <h2 class={`text-3xl font-semibold tracking-tight sm:text-4xl ${t.heading}`}>{title}</h2>
+    {c.subtitle?.trim() && (
+      <p class={`mt-6 text-lg leading-relaxed ${t.body}`}>{c.subtitle}</p>
+    )}
+    {
+      showImage ? (
+        <div class="mt-10 grid gap-10 md:grid-cols-12 md:items-start md:gap-12 lg:gap-14" data-preview-split-grid>
+          <div class:list={['iw-section-col md:col-span-4', imageRight ? 'md:order-2' : 'md:order-1']} data-preview-media-col data-preview-media>
+            <SectionFoundationImage
+              src={section.imageUrl!}
+              alt={c.image_alt?.trim() || title}
+              position={section.init.image_position}
+              width={640}
+              height={800}
+              layout="portrait"
+            />
+          </div>
+          <div class:list={['iw-section-col md:col-span-8', imageRight ? 'md:order-1' : 'md:order-2']} data-preview-copy-col>
+            {items.length > 0 ? (
+              <div class="mt-8 flex flex-col gap-3">
+                {items.map((item) => {
+                  const question = faqQuestion(item);
+                  const answer = item.body?.trim() || item.value?.trim() || '';
+                  const href = sanitizePublicHref(item.url);
+                  return (
+                  <details class={`rounded-xl border px-5 py-4 ${t.isColoredBg ? 'border-white/15 bg-white/5' : 'border-brand-green/12 bg-white'}`}>
+                    <summary class={`iw-focus-ring cursor-pointer font-semibold ${t.heading}`}>
+                      {question}
+                    </summary>
+                    {answer && (
+                      <p class={`mt-3 whitespace-pre-line text-sm leading-relaxed ${t.body}`}>{answer}</p>
+                    )}
+                    {href && (
+                      <p class="mt-3">
+                        <a href={href} class={`text-sm font-medium underline-offset-2 hover:underline ${t.isColoredBg ? 'text-brand-gold-on-dark' : 'text-brand-green'}`}>
+                          {lang === 'fr' ? 'En savoir plus' : 'Learn more'}
+                        </a>
+                      </p>
+                    )}
+                  </details>
+                  );
+                })}
+              </div>
+            ) : (
+              <p class={`mt-6 ${t.muted}`}>
+                {lang === 'fr' ? 'FAQ à venir.' : 'FAQ coming soon.'}
+              </p>
+            )}
+            {c.body?.trim() && (
+              <div class={`mx-auto mt-12 max-w-2xl text-center text-lg leading-relaxed ${t.body} [&>p]:m-0`} set:html={bodyHtml} />
+            )}
+          </div>
+        </div>
+      ) : (
+        <>
+    {items.length > 0 ? (
+      <div class="mt-8 flex flex-col gap-3">
+        {items.map((item) => {
+          const question = faqQuestion(item);
+          const answer = item.body?.trim() || item.value?.trim() || '';
+          const href = sanitizePublicHref(item.url);
+          return (
+          <details class={`rounded-xl border px-5 py-4 ${t.isColoredBg ? 'border-white/15 bg-white/5' : 'border-brand-green/12 bg-white'}`}>
+            <summary class={`iw-focus-ring cursor-pointer font-semibold ${t.heading}`}>
+              {question}
+            </summary>
+            {answer && (
+              <p class={`mt-3 whitespace-pre-line text-sm leading-relaxed ${t.body}`}>{answer}</p>
+            )}
+            {href && (
+              <p class="mt-3">
+                <a href={href} class={`text-sm font-medium underline-offset-2 hover:underline ${t.isColoredBg ? 'text-brand-gold-on-dark' : 'text-brand-green'}`}>
+                  {lang === 'fr' ? 'En savoir plus' : 'Learn more'}
+                </a>
+              </p>
+            )}
+          </details>
+          );
+        })}
+      </div>
+    ) : (
+      <p class={`mt-6 ${t.muted}`}>
+        {lang === 'fr' ? 'FAQ à venir.' : 'FAQ coming soon.'}
+      </p>
+    )}
+    {c.body?.trim() && (
+      <div class={`mx-auto mt-12 max-w-2xl text-center text-lg leading-relaxed ${t.body} [&>p]:m-0`} set:html={bodyHtml} />
+    )}
+        </>
+      )
+    }
+  </div>
+</section>

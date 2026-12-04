@@ -1,0 +1,129 @@
+---
+import type { ResolvedSection, SectionItemRow } from '@lib/foundation/section-types.ts';
+import { getSectionThemeClasses, SECTION_THEME_SHELL } from '@lib/foundation/section-theme.ts';
+import SectionThemeBackdrop from './SectionThemeBackdrop.astro';
+import SectionFoundationImage from './SectionFoundationImage.astro';
+import {
+  hasFoundationImageSideLayout,
+  isFoundationImageOnRight,
+} from '@lib/foundation/preview-demo-media.ts';
+
+interface Props {
+  section: ResolvedSection;
+  lang: string;
+}
+
+const { section, lang } = Astro.props;
+const c = section.content;
+const t = getSectionThemeClasses(section.init.theme, 'light');
+const items = Array.isArray(c.items)
+  ? c.items.filter((i) => i?.title?.trim() || i?.label?.trim() || i?.url?.trim())
+  : [];
+const eyebrow = c.eyebrow?.trim() || (lang === 'fr' ? 'Les offres Idee-Web' : 'Idee-Web plans');
+const anchor = section.init.anchor_id?.trim() || undefined;
+
+const fallbackItems: SectionItemRow[] = [
+  { title: 'Vitrine' },
+  { title: 'Catalogue' },
+  { title: 'Agenda' },
+  { title: 'Astro' },
+  { title: 'Directus' },
+];
+const displayItems = items.length > 0 ? items : fallbackItems;
+
+const showImage = Boolean(section.imageUrl?.trim());
+const imageRight = isFoundationImageOnRight(section.init.image_position);
+const sideImage = showImage && hasFoundationImageSideLayout(section.init.image_position);
+const imageCentered = showImage && !sideImage;
+const copyFirst = imageRight;
+const imageSide = imageCentered ? 'center' : imageRight ? 'right' : 'left';
+
+const listClass =
+  'mt-5 grid w-full list-none grid-cols-2 gap-x-4 gap-y-4 p-0 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-5';
+const itemClass =
+  'text-[0.65rem] font-semibold uppercase leading-snug tracking-[0.1em] sm:text-xs sm:tracking-[0.12em] md:text-sm';
+const itemColorClass = t.isColoredBg ? 'text-white/80' : 'text-brand-ink/70';
+const itemHoverClass = t.isColoredBg ? 'hover:text-white' : 'hover:text-brand-ink';
+---
+
+<section
+  id={anchor}
+  class={`iw-section-logos ${SECTION_THEME_SHELL} border-y border-brand-green/10 py-10 ${t.isColoredBg ? 'bg-brand-green text-white' : 'bg-[#eceae6]/60'}`}
+  aria-label={eyebrow}
+  data-visibility={section.init.visibility ?? 'always'}
+  data-section-theme={t.theme}
+>
+  {t.isColoredBg && <SectionThemeBackdrop t={t} />}
+
+  <div class="relative z-10 mx-auto max-w-6xl px-6">
+    <div
+      class:list={[
+        'iw-logos-split',
+        sideImage && 'iw-logos-split--media',
+        imageCentered && showImage && 'iw-logos-split--center',
+        !showImage && 'text-center',
+      ]}
+      data-preview-split-grid={showImage ? true : undefined}
+      data-image-side={showImage ? imageSide : undefined}
+    >
+      {
+        showImage && (
+          <div
+            class:list={['iw-logos-media', sideImage && (copyFirst ? 'md:order-2' : 'md:order-1')]}
+            data-preview-media-col
+            data-preview-media
+          >
+            <SectionFoundationImage
+              src={section.imageUrl!}
+              alt={c.image_alt?.trim() || eyebrow}
+              position={section.init.image_position}
+              width={1120}
+              height={imageCentered ? 630 : 800}
+              layout={imageCentered ? 'banner' : 'portrait'}
+            />
+          </div>
+        )
+      }
+
+      <div
+        class:list={[
+          'iw-logos-copy',
+          sideImage && (copyFirst ? 'md:order-1' : 'md:order-2'),
+          !sideImage && 'text-center',
+        ]}
+        data-preview-copy-col={showImage ? true : undefined}
+      >
+        <p class={`text-[0.65rem] font-semibold uppercase tracking-[0.28em] ${t.isColoredBg ? 'text-brand-gold-on-dark' : 'text-brand-green/70'}`}>
+          {eyebrow}
+        </p>
+        {c.subtitle?.trim() && (
+          <p class={`mt-3 max-w-3xl text-sm leading-relaxed ${!sideImage && 'mx-auto'} ${t.isColoredBg ? 'text-white/80' : 'text-brand-ink/70'}`}>
+            {c.subtitle}
+          </p>
+        )}
+        <ul class:list={[listClass, !sideImage && 'mx-auto max-w-4xl lg:grid-cols-4']}>
+          {displayItems.map((item) => {
+            const label = item.title?.trim() || item.label?.trim();
+            if (!label) return null;
+
+            return (
+              <li class="flex items-center justify-center px-1 text-center">
+                {item.url ? (
+                  <a
+                    href={item.url}
+                    rel="noopener noreferrer"
+                    class={`${itemClass} ${itemColorClass} ${itemHoverClass} no-underline transition`}
+                  >
+                    {label}
+                  </a>
+                ) : (
+                  <span class={`${itemClass} ${itemColorClass}`}>{label}</span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>

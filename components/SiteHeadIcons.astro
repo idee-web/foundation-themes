@@ -1,0 +1,49 @@
+---
+import { getSiteSettings } from '@lib/iwhwi-services/site-settings-service.ts';
+import { syncSiteIconsIfStale } from '@lib/sync-site-icons.ts';
+import {
+  readGeneratedIconMeta,
+  resolveManifestHref,
+  SITE_ICON_PATHS,
+  SITE_ICON_THEME_FALLBACK,
+  versionedIconPath,
+} from '@lib/site-icons.ts';
+
+interface Props {
+  lang: string;
+}
+
+const { lang } = Astro.props;
+
+const settings = await getSiteSettings(lang);
+let generatedMeta = readGeneratedIconMeta();
+
+const faviconId = settings?.favicon?.trim() || generatedMeta?.sourceAssetId || '';
+
+// Dev: regenerate public/favicon/* when Directus icon id changed.
+if (import.meta.env.DEV && faviconId) {
+  const synced = await syncSiteIconsIfStale(faviconId);
+  if (synced) {
+    generatedMeta = readGeneratedIconMeta();
+  }
+}
+
+// Always serve icons from this site (Directus /assets/* returns 403 without auth).
+const iconSvgHref = versionedIconPath(SITE_ICON_PATHS.svg, faviconId);
+const icon32Href = versionedIconPath(SITE_ICON_PATHS.png32, faviconId);
+const icon16Href = versionedIconPath(SITE_ICON_PATHS.png16, faviconId);
+const appleHref = versionedIconPath(SITE_ICON_PATHS.apple, faviconId);
+
+const hasSvg = generatedMeta?.hasSvg ?? true;
+const themeColor =
+  settings?.primary_color?.trim() ||
+  generatedMeta?.themeColor?.trim() ||
+  SITE_ICON_THEME_FALLBACK;
+---
+
+<link rel="icon" type="image/png" sizes="32x32" href={icon32Href} />
+<link rel="icon" type="image/png" sizes="16x16" href={icon16Href} />
+{hasSvg && <link rel="icon" type="image/svg+xml" href={iconSvgHref} />}
+<link rel="apple-touch-icon" sizes="180x180" href={appleHref} />
+<link rel="manifest" href={resolveManifestHref(faviconId)} />
+<meta name="theme-color" content={themeColor} />

@@ -1,0 +1,259 @@
+---
+/**
+ * Master layout with full SEO surface:
+ * - Open Graph + Twitter cards
+ * - hreflang alternates from `getSiteLanguageSnapshot`
+ * - canonical
+ * - JSON-LD (Organization/ProfessionalService + WebSite + WebPage + BreadcrumbList)
+ * - `meta robots` from CMS-level fields
+ */
+import '../styles/tailwind.css';
+import '../styles/catalog-frame.css';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import DemoBanner from '../components/DemoBanner.astro';
+import SkipToContent from '../components/a11y/SkipToContent.astro';
+import JsonLd from '../components/JsonLd.astro';
+import ConsentBanner from '../components/analytics/ConsentBanner.astro';
+import SiteHeadIcons from '../components/SiteHeadIcons.astro';
+import { getNodeMeta } from '@iwhwi/infrastructure/local/meta/index.ts';
+import {
+  getSiteLanguageSnapshot,
+  shortToFullLanguageCode,
+} from '@lib/site-languages.ts';
+import { organizationJsonLdBlock } from '@lib/site-organization.ts';
+import { buildRobotsMetaContent, type PageRobotsParams } from '@lib/seo-robots.ts';
+import { getSiteSettings } from '@lib/iwhwi-services/site-settings-service.ts';
+import { resolveBrandLogoSrc } from '@lib/site-brand-logo.ts';
+import { getNavFallbackHrefs } from '@lib/nav-fallback-hrefs.ts';
+import { getPublicSiteUrl } from '@lib/public-site-url.ts';
+import { resolveSeoOgImageUrl } from '@lib/seo-og-image.ts';
+import { resolveTwitterSiteHandle } from '@lib/seo-social-meta.ts';
+import { SITE_VERSION } from '@lib/site-version.ts';
+import {
+  frameCssDeclarations,
+  resolveSiteFrame,
+  type FrameOverride,
+} from '@lib/frame/site-frame.ts';
+
+/** SEO meta usually fed by a CMS (`home`, `pages`, `categories`). */
+export interface SeoMeta {
+  meta_title?: string | null;
+  meta_description?: string | null;
+  og_title?: string | null;
+  og_description?: string | null;
+  og_image?: string | null;
+  canonical_url?: string | null;
+}
+
+/** Breadcrumb item for JSON-LD; omit `url` when the segment has no page. */
+export interface BreadcrumbItem {
+  name: string;
+  url?: string;
+}
+
+interface Props {
+  title: string;
+  lang: string;
+  pageClass?: string;
+  translationUrls?: Record<string, string>;
+  seo?: SeoMeta | null;
+  description?: string | null;
+  breadcrumbs?: BreadcrumbItem[];
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
+  robotsMeta?: PageRobotsParams | null;
+  /** Departure from the site frame. Null keeps the site rhythm and the 1200 px zones. */
+  frameOverride?: FrameOverride | null;
+}
+
+const {
+  title,
+  lang = 'fr',
+  pageClass = '',
+  translationUrls = {},
+  seo,
+  description: legacyDescription,
+  breadcrumbs,
+  jsonLd,
+  robotsMeta,
+  frameOverride = null,
+} = Astro.props;
+
+const robotsMetaContent = buildRobotsMetaContent(robotsMeta);
+
+const displayTitle = (seo?.meta_title?.trim() || title).slice(0, 70);
+const metaDescription =
+  (seo?.meta_description?.trim() || legacyDescription?.trim() || '').slice(0, 160) ||
+  undefined;
+const ogTitle = (seo?.og_title?.trim() || displayTitle).slice(0, 70);
+const ogDescription =
+  (seo?.og_description?.trim() || metaDescription || '').slice(0, 200) || metaDescription;
+const siteUrl = getPublicSiteUrl() || Astro.url.origin;
+const canonicalHref =
+  seo?.canonical_url?.trim() || `${siteUrl}${Astro.url.pathname}`;
+let hreflangLinks: { lang: string; href: string }[] = [];
+
+const [langSnap, siteSettings, fullLang, navFallback] = await Promise.all([
+  getSiteLanguageSnapshot(),
+  getSiteSettings(lang),
+  shortToFullLanguageCode(lang),
+  getNavFallbackHrefs(lang),
+]);
+
+const ogImageUrl = resolveSeoOgImageUrl(
+  seo?.og_image,
+  siteSettings?.media.default_og_image,
+  siteUrl,
+);
+const twitterSite = resolveTwitterSiteHandle(
+  siteSettings?.social.twitter_url,
+  import.meta.env.PUBLIC_TWITTER_SITE,
+);
+
+try {
+  for (const row of langSnap.publishedLanguages) {
+    const code = row.prefix;
+    if (translationUrls[code]) {
+      hreflangLinks.push({ lang: code, href: `${siteUrl}${translationUrls[code]}` });
+    } else {
+      const segments = Astro.url.pathname.split('/').filter(Boolean);
+      if (segments.length > 0) segments[0] = code;
+      hreflangLinks.push({ lang: code, href: `${siteUrl}/${segments.join('/')}` });
+    }
+  }
+} catch {
+  /* ignore: hreflang is best-effort */
+}
+
+const xDefaultLink = hreflangLinks.find((l) => l.lang === 'fr') ?? hreflangLinks[0];
+
+const homeUi = (getNodeMeta(fullLang, 'init-home.ui') ?? {}) as Record<string, unknown>;
+const siteName =
+  (typeof homeUi.site_name === 'string' && homeUi.site_name.trim()) ||
+  (typeof process !== 'undefined' && process.env.PUBLIC_SITE_NAME?.trim()) ||
+  'My Site';
+const breadcrumbHomeName =
+  (typeof homeUi.breadcrumb_home === 'string' && homeUi.breadcrumb_home.trim()) ||
+  'Home';
+
+const orgContact = {
+  telephone: siteSettings?.contact.phone?.trim() || undefined,
+  email: siteSettings?.contact.email?.trim() || undefined,
+};
+
+const globalSchemas: Record<string, unknown>[] = [
+  organizationJsonLdBlock(siteUrl, siteName, orgContact),
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    '@id': siteUrl ? `${siteUrl}/#website` : '#website',
+    name: siteName,
+    url: siteUrl,
+    inLanguage: lang,
+    publisher: { '@id': siteUrl ? `${siteUrl}/#organization` : '#organization' },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    '@id': canonicalHref,
+    url: canonicalHref,
+    name: displayTitle,
+    ...(metaDescription ? { description: metaDescription } : {}),
+    inLanguage: lang,
+    isPartOf: { '@id': siteUrl ? `${siteUrl}/#website` : '#website' },
+    ...(ogImageUrl ? { primaryImageOfPage: { '@type': 'ImageObject', url: ogImageUrl } } : {}),
+  },
+];
+
+if (breadcrumbs && breadcrumbs.length > 0) {
+  const items = [
+    {
+      '@type': 'ListItem',
+      position: 1,
+      name: breadcrumbHomeName,
+      item: `${siteUrl}/${lang}`,
+    },
+    ...breadcrumbs.map((bc, i) => ({
+      '@type': 'ListItem',
+      position: i + 2,
+      name: bc.name,
+      ...(bc.url
+        ? { item: bc.url.startsWith('http') ? bc.url : `${siteUrl}${bc.url}` }
+        : {}),
+    })),
+  ];
+  globalSchemas.push({
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items,
+  });
+}
+
+const extraSchemas = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
+const allSchemas = [...globalSchemas, ...extraSchemas];
+
+const brandLogoPreloadSrc = resolveBrandLogoSrc(siteSettings?.media.brand_logo);
+const pageFrame = resolveSiteFrame(siteSettings?.frame, frameOverride);
+const frameCss = frameCssDeclarations(pageFrame);
+---
+
+<!doctype html>
+<html lang={lang} class={pageClass} data-frame-layout={pageFrame.layout} data-frame-fluid={pageFrame.fluid ? '' : undefined}>
+  <head>
+    <meta charset="UTF-8" />
+    <script is:inline>
+      (function () {
+        try {
+          var raw = localStorage.getItem('iw-consent');
+          if (!raw) return;
+          var consent = JSON.parse(raw);
+          if (!consent) return;
+          var acknowledged =
+            consent.analytics === false ||
+            consent.noticeAcknowledged === true ||
+            (consent.analytics === true && consent.noticeAcknowledged === undefined);
+          if (acknowledged) document.documentElement.classList.add('iw-consent-ack');
+        } catch (e) {}
+      })();
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="preload" as="image" href={brandLogoPreloadSrc} fetchpriority="high" />
+    {metaDescription && <meta name="description" content={metaDescription} />}
+    {robotsMetaContent && <meta name="robots" content={robotsMetaContent} />}
+    <link rel="canonical" href={canonicalHref} />
+    {hreflangLinks.map(({ lang: hLang, href }) => (
+      <link rel="alternate" hreflang={hLang} href={href} />
+    ))}
+    {xDefaultLink && (
+      <link rel="alternate" hreflang="x-default" href={xDefaultLink.href} />
+    )}
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={ogTitle} />
+    {ogDescription && <meta property="og:description" content={ogDescription} />}
+    <meta property="og:url" content={canonicalHref} />
+    <meta property="og:locale" content={lang.replace(/-.*/, '')} />
+    <meta property="og:site_name" content={siteName} />
+    {ogImageUrl && <meta property="og:image" content={ogImageUrl} />}
+    <meta name="twitter:card" content={ogImageUrl ? 'summary_large_image' : 'summary'} />
+    {twitterSite && <meta name="twitter:site" content={twitterSite} />}
+    <meta name="twitter:title" content={ogTitle} />
+    {ogDescription && <meta name="twitter:description" content={ogDescription} />}
+    {ogImageUrl && <meta name="twitter:image" content={ogImageUrl} />}
+    <SiteHeadIcons lang={lang} />
+    <meta name="generator" content={Astro.generator} />
+    <meta name="iw:site-version" content={SITE_VERSION} />
+    <JsonLd schema={allSchemas} />
+    <title>{displayTitle}</title>
+    <Fragment set:html={`<style>:root{${frameCss}}</style>`} />
+  </head>
+  <body>
+    <SkipToContent lang={lang} />
+    <DemoBanner lang={lang} />
+    <Header lang={lang} translationUrls={translationUrls} siteSettings={siteSettings} navFallback={navFallback} />
+    <div class="iw-content">
+      <slot />
+    </div>
+    <Footer lang={lang} siteSettings={siteSettings} />
+    <ConsentBanner lang={lang} navFallback={navFallback} />
+  </body>
+</html>

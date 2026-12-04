@@ -1,0 +1,140 @@
+---
+import type { ResolvedSection } from '@lib/foundation/section-types.ts';
+import { getSectionThemeClasses, SECTION_THEME_SHELL } from '@lib/foundation/section-theme.ts';
+import { sectionCtaLinks } from '@lib/foundation/section-cta.ts';
+import { getLocalizedPageHref } from '@lib/iwhwi-services/page-service.ts';
+import { isFoundationImageOnRight } from '@lib/foundation/preview-demo-media.ts';
+import { parseFoundationSectionItems } from '@lib/foundation/section-items.ts';
+import SectionThemeBackdrop from './SectionThemeBackdrop.astro';
+import FoundationImageCard from './FoundationImageCard.astro';
+import FoundationSectionItemsGrid from './FoundationSectionItemsGrid.astro';
+import { sanitizeCmsHtml } from '@lib/sanitize-cms-html.ts';
+import { vitrinePagesPath } from '@lib/vitrine-route-slugs.ts';
+
+interface Props {
+  section: ResolvedSection;
+  lang: string;
+  /** Foundation preview demo page. */
+  previewMode?: boolean;
+}
+
+const { section, lang, previewMode } = Astro.props;
+const c = section.content;
+const t = getSectionThemeClasses(section.init.theme, 'light');
+
+const eyebrow = c.eyebrow?.trim() || (lang === 'fr' ? 'Démonstration publique' : 'Public demonstration');
+const title = c.title?.trim() || (lang === 'fr' ? 'Bienvenue' : 'Welcome');
+const subtitle = c.subtitle?.trim();
+const cta = sectionCtaLinks(c);
+const primaryLabel = cta.primaryLabel || (lang === 'fr' ? 'En savoir plus' : 'Learn more');
+const vitrineHref = vitrinePagesPath(lang);
+const testerAdminHref = `/${lang}/tester-administration`;
+const primaryHref = cta.primaryHref || vitrineHref;
+const secondaryLabel = cta.secondaryLabel;
+let secondaryHref = cta.secondaryHref || '';
+if (secondaryLabel && !secondaryHref) {
+  secondaryHref = previewMode
+    ? `/${lang}/vos-besoins`
+    : (await getLocalizedPageHref(lang, ['vos-besoins', 'your-needs'])) || `/${lang}/vos-besoins`;
+}
+const anchor = section.init.anchor_id?.trim() || undefined;
+const imageRight = isFoundationImageOnRight(section.init.image_position);
+const copyFirst = imageRight;
+
+const contentItems = parseFoundationSectionItems(c, section.init.theme, { fallbackTheme: t.theme });
+const showContentFooter = contentItems != null && contentItems.items.length > 0;
+const bodyHtml = sanitizeCmsHtml(c.body);
+---
+
+<section
+  id={anchor}
+  class={`${SECTION_THEME_SHELL} border-b border-brand-green/10 ${t.sectionBg}`}
+  aria-labelledby="hero-heading"
+  data-visibility={section.init.visibility ?? 'always'}
+  data-section-theme={t.theme}
+>
+  <SectionThemeBackdrop t={t} />
+
+  <div class="relative z-10 mx-auto max-w-6xl px-6 pb-16 pt-8 sm:pb-24 sm:pt-12 lg:pt-14">
+    <div class="grid items-start gap-10 md:grid-cols-12 md:gap-12 lg:gap-14" data-preview-split-grid>
+      <div
+        class:list={[
+          'iw-section-col max-w-2xl md:col-span-6 xl:col-span-7',
+          copyFirst ? 'md:order-1' : 'md:order-2',
+        ]}
+        data-preview-copy-col
+      >
+        <p class={`hero-rise hero-rise-d1 text-xs font-semibold uppercase tracking-[0.28em] ${t.eyebrow}`}>
+          {eyebrow}
+        </p>
+        <h1
+          id="hero-heading"
+          class={`hero-rise hero-rise-d2 mt-5 text-[2.15rem] font-semibold leading-[1.1] tracking-tight sm:mt-6 sm:text-[2.75rem] xl:text-[3.35rem] ${t.heading}`}
+        >
+          {title}
+        </h1>
+        {subtitle && (
+          <p class={`hero-rise hero-rise-d3 mt-8 max-w-xl text-[1.0625rem] leading-relaxed sm:text-lg ${t.isColoredBg ? t.body : 'text-brand-ink/[0.88]'}`}>
+            {subtitle}
+          </p>
+        )}
+        {c.body?.trim() && (
+          <div
+            class:list={[
+              'hero-rise max-w-xl text-[1.0625rem] leading-relaxed sm:text-lg [&>p]:m-0 [&>p+p]:mt-4',
+              subtitle ? 'hero-rise-d4 mt-6' : 'hero-rise-d3 mt-8',
+              t.isColoredBg ? t.body : 'text-brand-ink/[0.88]',
+            ]}
+            set:html={bodyHtml}
+          />
+        )}
+
+        <div
+          class:list={[
+            'hero-rise iw-btn-row mt-10',
+            c.body?.trim() ? 'hero-rise-d5' : subtitle ? 'hero-rise-d4' : 'hero-rise-d4',
+          ]}
+        >
+          <a href={primaryHref} class={`iw-btn iw-btn--primary${t.onDarkBtn}`}>
+            {primaryLabel}
+          </a>
+          {secondaryLabel && (
+            <a href={secondaryHref} class={`iw-btn iw-btn--secondary${t.onDarkBtn}`}>
+              {secondaryLabel}
+            </a>
+          )}
+        </div>
+      </div>
+
+      <div
+        class:list={[
+          'iw-section-col relative md:col-span-6 xl:col-span-5',
+          copyFirst ? 'md:order-2' : 'md:order-1',
+        ]}
+        data-preview-media-col
+        data-preview-media
+      >
+        <FoundationImageCard
+          section={section}
+          lang={lang}
+          fallbackCtaHref={testerAdminHref}
+          previewIncludeAllItems={previewMode}
+          imageLoading="eager"
+          imagePriority="high"
+          animateClass="hero-rise hero-rise-d6 relative mx-auto max-w-md md:max-w-none md:pt-4"
+        />
+      </div>
+    </div>
+
+    {showContentFooter && (
+      <footer class={`hero-rise hero-rise-d7 mt-16 border-t pt-8 sm:mt-20 sm:pt-10 ${t.isColoredBg ? 'border-white/15' : 'border-brand-green/10'}`}>
+        <FoundationSectionItemsGrid
+          content={c}
+          sectionTheme={section.init.theme}
+          fallbackTheme={t.theme}
+          lang={lang}
+        />
+      </footer>
+    )}
+  </div>
+</section>

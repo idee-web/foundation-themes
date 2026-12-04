@@ -1,0 +1,36 @@
+---
+import { isDemoBannerVisible, nextDemoResetLabel } from '@lib/demo-mode.ts';
+
+interface Props {
+  lang: string;
+}
+
+const { lang } = Astro.props;
+const enabled = isDemoBannerVisible();
+const resetAt = nextDemoResetLabel(lang);
+const testerHref = `/${lang}/tester-administration`;
+const label =
+  lang === 'fr'
+    ? `Démonstration publique. Remise à zéro chaque heure (prochaine à ${resetAt}).`
+    : `Public demo. Reset every hour (next at ${resetAt}).`;
+const cta = lang === 'fr' ? 'Essayer le back-office' : 'Try the back office';
+---
+
+{
+  enabled && (
+    <div
+      class="iw-demo-banner border-b border-brand-gold/40 bg-brand-green text-brand-cream"
+      role="status"
+    >
+      <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2 text-sm sm:px-6">
+        <p class="m-0 font-medium">{label}</p>
+        <a
+          href={testerHref}
+          class="inline-flex rounded-md bg-brand-gold px-3 py-1 font-semibold text-brand-ink no-underline hover:bg-brand-gold-hover"
+        >
+          {cta}
+        </a>
+      </div>
+    </div>
+  )
+}

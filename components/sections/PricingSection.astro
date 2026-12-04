@@ -1,0 +1,188 @@
+---
+import type { ResolvedPricingSection } from '@lib/foundation/section-types.ts';
+import type { SectionContentData } from '@lib/foundation/section-types.ts';
+import { sectionCtaLinks } from '@lib/foundation/section-cta.ts';
+import { resolvePricingPresentation } from '@lib/foundation/section-pricing.ts';
+import { getSectionThemeClasses, SECTION_THEME_BORDER, SECTION_THEME_SHELL } from '@lib/foundation/section-theme.ts';
+import MaterialSymbol from '../icons/MaterialSymbol.astro';
+import SectionThemeBackdrop from './SectionThemeBackdrop.astro';
+import { vitrineFormPath } from '@lib/vitrine-route-slugs.ts';
+
+interface Props {
+  section: ResolvedPricingSection;
+  lang: string;
+}
+
+const { section, lang } = Astro.props;
+const c = section.content;
+const t = getSectionThemeClasses(section.init.theme, 'light');
+const presentation = resolvePricingPresentation(section.init, section.plans.length);
+const colCount = presentation.gridColumns;
+const cardOnDark = presentation.style === '1' || t.isColoredBg;
+const anchor = section.init.anchor_id?.trim() || undefined;
+const title = c.title?.trim() || (lang === 'fr' ? 'Des offres claires' : 'Clear offers');
+const cta = sectionCtaLinks(c as SectionContentData);
+const primaryHref = cta.primaryHref || (cta.primaryLabel ? vitrineFormPath(lang, 'contact') : undefined);
+const popularLabel = lang === 'fr' ? 'Populaire' : 'Popular';
+const showPlanImages = section.plans.some((plan) => Boolean(plan.imageUrl));
+const showPlanIcons = section.plans.some((plan) => Boolean(plan.icon));
+---
+
+<section
+  id={anchor}
+  class={`iw-section-pricing ${SECTION_THEME_SHELL} ${SECTION_THEME_BORDER} px-6 py-20 sm:py-28 ${t.sectionBg}`}
+  data-visibility={section.init.visibility ?? 'always'}
+  data-section-theme={t.theme}
+  data-pricing-style={presentation.style}
+>
+  <SectionThemeBackdrop t={t} lightDotGrid={t.isLight} />
+
+  <div class="relative z-10 mx-auto max-w-6xl">
+    {
+      c.eyebrow?.trim() && (
+        <p class={`text-xs font-semibold uppercase tracking-[0.3em] ${t.eyebrow}`}>{c.eyebrow}</p>
+      )
+    }
+    <h2 class={`mt-4 max-w-3xl text-3xl font-semibold tracking-tight sm:text-4xl ${t.heading}`}>{title}</h2>
+    {
+      c.subtitle?.trim() && (
+        <p class={`mt-6 max-w-2xl text-lg leading-relaxed ${t.body}`}>{c.subtitle}</p>
+      )
+    }
+
+    {
+      section.plans.length > 0 && (
+        <ul
+          class="iw-section-pricing__grid"
+          data-pricing-cols={colCount}
+          data-pricing-media={showPlanImages ? 'true' : undefined}
+          style={`--iw-pricing-cols: ${colCount};`}
+        >
+          {section.plans.map((plan) => {
+            const hasPrice = Boolean(plan.price);
+            const hasIntro = Boolean(plan.intro);
+            const hasPlanCta = Boolean(plan.cta_label && plan.cta_url);
+            const groups = [
+              { title: plan.featuresGroupTitle1, items: plan.featuresGroup1 },
+              { title: plan.featuresGroupTitle2, items: plan.featuresGroup2 },
+              { title: plan.featuresGroupTitle3, items: plan.featuresGroup3 },
+            ];
+
+            return (
+              <li
+                class:list={[
+                  'iw-section-pricing__card',
+                  plan.highlighted && 'iw-section-pricing__card--highlighted',
+                ]}
+              >
+                {showPlanImages ? (
+                  plan.imageUrl ? (
+                    <div class="iw-section-pricing__media">
+                      <img
+                        src={plan.imageUrl}
+                        alt=""
+                        width="640"
+                        height="400"
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    </div>
+                  ) : (
+                    <div class="iw-section-pricing__media iw-section-pricing__slot--placeholder" aria-hidden="true" />
+                  )
+                ) : null}
+
+                <div class="iw-section-pricing__head">
+                  <div class="iw-section-pricing__head-main">
+                    {showPlanIcons && (
+                      <span
+                        class:list={[
+                          'iw-section-pricing__icon',
+                          !plan.icon && 'iw-section-pricing__slot--placeholder',
+                        ]}
+                        aria-hidden="true"
+                      >
+                        {plan.icon && <MaterialSymbol name={plan.icon} size={22} />}
+                      </span>
+                    )}
+                    <h3 class="iw-section-pricing__name">{plan.name}</h3>
+                  </div>
+                  {plan.highlighted && <span class="iw-section-pricing__badge">{popularLabel}</span>}
+                </div>
+
+                {hasPrice ? (
+                  <div class="iw-section-pricing__price">
+                    <p class="iw-section-pricing__amount">{plan.price}</p>
+                    {plan.period && <p class="iw-section-pricing__period">{plan.period}</p>}
+                  </div>
+                ) : (
+                  <div class="iw-section-pricing__price iw-section-pricing__slot--placeholder" aria-hidden="true" />
+                )}
+
+                {hasIntro ? (
+                  <p class="iw-section-pricing__intro">{plan.intro}</p>
+                ) : (
+                  <p class="iw-section-pricing__intro iw-section-pricing__slot--placeholder" aria-hidden="true" />
+                )}
+
+                {groups.map((group, index) =>
+                  group.items.length > 0 ? (
+                    <div class={`iw-section-pricing__features iw-section-pricing__features--g${index + 1}`}>
+                      {group.title && <p class="iw-section-pricing__features-kicker">{group.title}</p>}
+                      <ul class="iw-section-pricing__feature-list">
+                        {group.items.map((feature) => (
+                          <li class="iw-section-pricing__feature">
+                            <span class="iw-section-pricing__check" aria-hidden="true">
+                              ✓
+                            </span>
+                            <span>{feature}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : (
+                    <div
+                      class={`iw-section-pricing__features iw-section-pricing__features--g${index + 1} iw-section-pricing__slot--placeholder`}
+                      aria-hidden="true"
+                    />
+                  ),
+                )}
+
+                {hasPlanCta ? (
+                  <div class="iw-section-pricing__cta">
+                    <a
+                      href={plan.cta_url!}
+                      class:list={[
+                        'iw-btn',
+                        plan.highlighted ? 'iw-btn--primary' : 'iw-btn--secondary',
+                        cardOnDark && 'iw-btn--on-dark',
+                      ]}
+                    >
+                      {plan.cta_label}
+                    </a>
+                  </div>
+                ) : (
+                  <div class="iw-section-pricing__cta iw-section-pricing__slot--placeholder" aria-hidden="true" />
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )
+    }
+
+    {
+      c.price_note?.trim() && (
+        <p class={`mt-8 max-w-3xl text-sm leading-relaxed ${t.muted}`}>{c.price_note}</p>
+      )
+    }
+
+    {
+      cta.primaryLabel && primaryHref && (
+        <a href={primaryHref} class={`iw-btn iw-btn--primary mt-10${t.onDarkBtn}`}>
+          {cta.primaryLabel}
+        </a>
+      )
+    }
+  </div>
+</section>
