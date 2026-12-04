@@ -2,7 +2,7 @@
  * Copy the visual closure of one site into a theme tree.
  * Shop components stay on the socle (@components/shop).
  *
- *   node tools/extract-theme.mjs --source I:/projects/master-digital-foundation --out ./out
+ *   node tools/extract-theme.mjs --source I:/projects/idee-web/v0.4 --out ./out --with-catalog
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -38,13 +38,14 @@ function isInsideSrc(abs) {
   return rel && !rel.startsWith('..') && !path.isAbsolute(rel);
 }
 
+const withCatalog = args.includes('--with-catalog');
 const SOCLE_DIRS = [
   'components/shop/',
-  'components/catalog/',
+  withCatalog ? '' : 'components/catalog/',
   'components/forms/',
   'components/compte/',
   'components/rdv/',
-];
+].filter(Boolean);
 
 function staysOnSocle(abs) {
   const rel = themeRel(abs);
