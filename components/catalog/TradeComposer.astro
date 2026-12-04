@@ -72,7 +72,9 @@ for (const family of families) {
   familyIconById.set(family.id, family.icon?.trim() || 'work');
 }
 
-const allPresets = allItems.map((item) =>
+const safeAllItems = allItems ?? [];
+const safeInitialItems = initialItems ?? [];
+const allPresets = safeAllItems.map((item) =>
   toTradePresetRecord({
     ...item,
     familyIcon: familyIconById.get(item.familyId) ?? 'work',
@@ -132,7 +134,7 @@ for (const chip of sectorChips) {
 const defaultSymbolId = ensureSpriteSymbol(FALLBACK_ICON_NAME);
 
 const featuredPresetIds = pickFeaturedPresetIds(allPresets, 12);
-const initialMatchedIds = new Set(initialItems.map((item) => item.id));
+const initialMatchedIds = new Set(safeInitialItems.map((item) => item.id));
 const hasInitialFilter = Boolean(q.trim() || selectedFamily.trim());
 const useCollapsedPreview =
   !initiallyExpanded && !hasInitialFilter && allPresets.length > featuredPresetIds.size;
