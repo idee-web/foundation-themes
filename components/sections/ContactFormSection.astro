@@ -215,6 +215,7 @@ function inputTypeForField(type: string): 'email' | 'tel' | 'text' {
 {
   form && form.fields.length > 0 && (
     <script define:vars={{ formSlug, idPrefix, formFields: form.fields, capApiEndpoint, formUi, gdprFieldName: 'gdpr_consent' }}>
+      (() => {
       const formEl = document.getElementById(`${idPrefix}-form`);
       const statusEl = document.getElementById(`${idPrefix}-form-status`);
       const summaryEl = document.getElementById(`${idPrefix}-error-summary`);
@@ -410,6 +411,7 @@ function inputTypeForField(type: string): 'email' | 'tel' | 'text' {
           requestAnimationFrame(() => statusEl.focus());
         }
       });
+      })();
     </script>
   )
 }
