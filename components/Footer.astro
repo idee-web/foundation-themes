@@ -4,7 +4,7 @@ import SocialLinksBlock from './social/SocialLinksBlock.astro';
 import { getNodeMeta } from '@iwhwi/infrastructure/local/meta/index.ts';
 import { shortToFullLanguageCode } from '@lib/site-languages.ts';
 import type { SiteSettings } from '@lib/iwhwi-services/site-settings-service.ts';
-import { resolveBrandLogoDarkSrc } from '@lib/site-brand-logo.ts';
+import { resolveBrandLogoDarkSrc } from '../brand-logo.ts';
 import { SITE_VERSION } from '@lib/site-version.ts';
 import { getNavFallbackHrefs } from '@lib/nav-fallback-hrefs.ts';
 import { memoizeProdSsr } from '@lib/prod-ssr-memo.ts';
