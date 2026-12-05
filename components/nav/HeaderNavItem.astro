@@ -58,9 +58,7 @@ const childOwnsParentHref = item.children.some((child) => child.href === item.hr
           aria-label={triggerLabel}
           data-header-sub-trigger={item.id}
         >
-          <span class="iw-header-sub-chevron material-symbols-outlined text-base" aria-hidden="true">
-            expand_more
-          </span>
+          <MaterialSymbol name="expand_more" size={16} class="iw-header-sub-chevron" />
         </button>
       </div>
       <ul id={panelId} class="iw-header-mobile-sub m-0 mt-0.5 list-none pl-3" hidden>
@@ -120,9 +118,7 @@ const childOwnsParentHref = item.children.some((child) => child.href === item.hr
           data-header-mega-trigger={item.id}
           data-header-nav-variant={variant}
         >
-          <span class="iw-header-sub-chevron material-symbols-outlined text-base" aria-hidden="true">
-            expand_more
-          </span>
+          <MaterialSymbol name="expand_more" size={16} class="iw-header-sub-chevron" />
         </button>
       </div>
       {

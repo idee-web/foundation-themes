@@ -282,7 +282,8 @@
   color: var(--color-brand-green, #1a3026);
 }
 
-.iw-image-card__cta-icon .material-symbols-outlined {
+.iw-image-card__cta-icon .material-symbols-outlined,
+.iw-image-card__cta-icon svg {
   display: block;
   margin: 0;
   line-height: 1;
@@ -538,7 +539,8 @@
     box-shadow 0.2s ease;
 }
 
-.iw-image-card__picto-icon .material-symbols-outlined {
+.iw-image-card__picto-icon .material-symbols-outlined,
+.iw-image-card__picto-icon svg {
   display: block;
   margin: 0;
   line-height: 1;
